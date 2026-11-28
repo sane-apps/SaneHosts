@@ -1464,6 +1464,7 @@
     <!-- ============================================ -->
     <!-- SECTION 1: HERO - THE THREAT                -->
     <!-- ============================================ -->
+    <main>
     <section class="hero">
         <div class="container">
             <h1 class="animate-in delay-2">Bring <em>Sanity</em> to your Mac's Network</h1>
@@ -1482,7 +1483,7 @@
             <!-- Hero: the pitch video front and center, pricing right beside it. -->
             <div class="hero-watch-grid animate-in delay-4" id="watch" style="scroll-margin-top: 110px;">
                 <div class="hero-watch-video">
-                    <video controls preload="metadata" poster="demo/sanehosts-pitch-poster.jpg" playsinline width="1920" height="1080" aria-label="SaneHosts pitch video: ads and trackers in every app, then a real screen capture of the curated blocklist catalog, the five protection levels, and the one-time price">
+                    <video controls preload="none" poster="demo/sanehosts-pitch-poster.jpg" playsinline width="1920" height="1080" aria-label="SaneHosts pitch video: ads and trackers in every app, then a real screen capture of the curated blocklist catalog, the five protection levels, and the one-time price">
                         <source src="demo/sanehosts-pitch.mp4" type="video/mp4">
                     </video>
                     <p class="watch-after">The 1-minute demo &mdash; real app on screen, no mockups.</p>
@@ -1520,7 +1521,7 @@
             <p class="animate-in delay-5" style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 24px;">Choose a protection level. Hit activate. SaneHosts handles the rest.</p>
             <div class="hero-shot animate-in delay-5">
                 <div class="hero-image">
-                    <img src="screenshot.png" alt="SaneHosts App - pick a protection level and activate with one click">
+                    <picture><source srcset="screenshot.webp" type="image/webp"><img src="screenshot.png" alt="SaneHosts App - pick a protection level and activate with one click" width="820" height="576" fetchpriority="high" decoding="async"></picture>
                 </div>
             </div>
 
@@ -1537,7 +1538,7 @@
                         <img src="images/sanehosts-customize.png" alt="SaneHosts More Options - custom profiles, templates, and merging">
                     </div>
                     <div class="hero-image" style="max-width: 340px;">
-                        <img src="images/sanehosts-import.png" alt="SaneHosts Import Blocklists - choose from curated security researcher lists">
+                        <picture><source srcset="images/sanehosts-import.webp" type="image/webp"><img src="images/sanehosts-import.png" alt="SaneHosts Import Blocklists - choose from curated security researcher lists" width="1018" height="1174" loading="lazy" decoding="async"></picture>
                     </div>
                 </div>
             </div>
@@ -1550,7 +1551,7 @@
             <p class="watch-kicker" style="font-size: 14px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px;">New in 1.1.27</p>
             <h2 style="font-size: clamp(26px, 3vw, 38px); margin: 0 0 18px; color: var(--text-primary);">Unblock one site. Keep lists current.</h2>
             <div class="block-video-wrap" style="margin: 0 auto; max-width: 900px;">
-                <video class="block-video" autoplay muted loop playsinline preload="metadata" width="900" height="702" poster="demo/sanehosts-allowlist-poster.jpg" aria-label="Screen recording: in SaneHosts, a blocked domain is right-clicked and set to Always Allow, the Essentials lists are updated with Update Now, and a pasted web address is added to Allowed Sites as a plain domain">
+                <video class="block-video" autoplay muted loop playsinline preload="none" width="900" height="702" poster="demo/sanehosts-allowlist-poster.jpg" aria-label="Screen recording: in SaneHosts, a blocked domain is right-clicked and set to Always Allow, the Essentials lists are updated with Update Now, and a pasted web address is added to Allowed Sites as a plain domain">
                     <source src="demo/sanehosts-allowlist-demo.mp4" type="video/mp4">
                 </video>
                 <p class="block-video-caption">Always Allow from any entry, one-click list updates, and Allowed Sites that cover subdomains.</p>
@@ -1573,7 +1574,7 @@
             <p class="watch-kicker">Real capture, no mockups</p>
             <h2>The blocklist catalog, unedited</h2>
             <div class="block-video-wrap" style="margin: 0 auto;">
-                <video class="block-video" autoplay muted loop playsinline preload="metadata" width="1260" height="800" poster="demo/sanehosts-demo-poster.jpg" aria-label="Screen recording: SaneHosts with the Essentials profile active opens the Import Blocklists catalog of curated lists, and selecting AdAway Default updates the merge count to four blocklists">
+                <video class="block-video" autoplay muted loop playsinline preload="none" width="1260" height="800" poster="demo/sanehosts-demo-poster.jpg" aria-label="Screen recording: SaneHosts with the Essentials profile active opens the Import Blocklists catalog of curated lists, and selecting AdAway Default updates the merge count to four blocklists">
                     <source src="demo/sanehosts-block-demo.mp4" type="video/mp4">
                 </video>
                 <p class="block-video-caption">186K entries active, plus a curated catalog one checkbox away.</p>
@@ -1965,7 +1966,7 @@
             <div class="more-apps-grid">
                 <a href="https://saneclip.com" class="app-card reveal" data-cta="cross_sell_saneclip_card">
                     <div class="app-card-header">
-                        <img src="images/saneclip-icon.png" alt="SaneClip" class="app-card-icon">
+                        <picture><source srcset="images/saneclip-icon.webp" type="image/webp"><img src="images/saneclip-icon.png" alt="SaneClip" class="app-card-icon" width="256" height="256" loading="lazy" decoding="async"></picture>
                         <div class="app-card-name">SaneClip</div>
                     </div>
                     <p class="app-card-tagline">Save clipboard history privately. Touch ID protection, instant search, and quick text tools.</p>
@@ -2057,6 +2058,7 @@
         </div>
     </section>
     <style>@keyframes testimonialScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }</style>
+    </main>
 
     <footer>
         <div class="container">
