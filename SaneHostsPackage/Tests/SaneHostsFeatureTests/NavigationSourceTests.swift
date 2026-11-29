@@ -71,9 +71,9 @@ struct NavigationSourceTests {
         #expect(copy.contains("14-day trial"))
         #expect(copy.contains("Buy SaneHosts once"))
         #expect(copy.contains("ADVANCED TOOLS"))
-        #expect(copy.contains("No spying"))
+        #expect(copy.contains("Privacy by Design"))
         #expect(copy.contains("No subscription"))
-        #expect(copy.contains("Actively maintained"))
+        #expect(copy.contains("Listed in StevenBlack/hosts"))
         #expect(copy.contains("Color.saneAccent.opacity"))
         #expect(!copy.contains("static let saneAccent ="))
         for phrase in retired {
