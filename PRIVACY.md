@@ -52,7 +52,8 @@ SaneHosts uses a small number of outside services:
 
 - **Sparkle** to check for app updates
 - **SaneApps distribution service** to receive simple anonymous product events
-- **Lemon Squeezy** to process purchases and license delivery
+- **Stripe (Stripe Managed Payments)** as Merchant of Record to process purchases and tax
+- **SaneApps license server (`license.saneapps.com`)** to issue and validate license keys
 - **Cloudflare Web Analytics** on public website pages for privacy-preserving aggregate traffic counts
 - **Google Fonts** on some public website pages
 

@@ -157,7 +157,7 @@
             <li>You click Update Now on a profile, or the weekly list update runs for your active profile (can be turned off in Settings). It downloads the same blocklist URLs the profile was built from.</li>
             <li>Checking for app updates via Sparkle (can be disabled in Settings)</li>
             <li>Sending a few simple anonymous product events, such as trial launches and license activation</li>
-            <li>Opening checkout or license delivery through Lemon Squeezy when you choose to buy</li>
+            <li>Opening checkout through Stripe (Stripe Managed Payments) when you choose to buy, and validating your license key with SaneApps’ license server (<code>license.saneapps.com</code>)</li>
         </ul>
         <p>Anonymous product events can include the event name, app version, build, OS version, platform, distribution channel, and trial or license status. Your hosts entries and profile contents are not sent to SaneApps.</p>
 
@@ -169,7 +169,8 @@
         <ul>
             <li><strong>Sparkle:</strong> For checking app updates. Only checks for updates from sanehosts.com. No personal content is transmitted.</li>
             <li><strong>SaneApps distribution service:</strong> Receives a few simple anonymous product events. These do not include your hosts entries, profile contents, personal files, device identifiers, or account identifiers.</li>
-            <li><strong>Lemon Squeezy:</strong> Processes purchases and license delivery. This applies to checkout, not to hosts entries or profile contents.</li>
+            <li><strong>Stripe (Stripe Managed Payments):</strong> Acts as Merchant of Record to process purchases and tax. This applies to checkout, not to hosts entries or profile contents.</li>
+            <li><strong>SaneApps license server (license.saneapps.com):</strong> Issues and validates license keys over HTTPS. Only the license key is sent for validation — never your hosts entries or profile contents.</li>
             <li><strong>Cloudflare Web Analytics (website only):</strong> The public website uses privacy-first aggregate traffic stats without analytics cookies or analytics fingerprinting. This applies to the website only, not the app.</li>
             <li><strong>Google Fonts (website only):</strong> Some public website pages load fonts from Google. This applies to the website only, not the app.</li>
         </ul>
