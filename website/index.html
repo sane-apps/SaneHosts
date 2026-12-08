@@ -179,11 +179,29 @@
             }
         }
 
+        /* The headline is the largest thing on the first screen. It starts
+           nearly visible so it counts as painted at once (speed test,
+           8 Dec 2026: largest paint took 4.6 s when it started at 0). */
+        @keyframes headlineIn {
+            from {
+                opacity: 0.88;
+                transform: translateY(14px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         /* Load-in is motion-guarded: with animations off (reduced motion or
            no support) every .animate-in element is simply fully visible. */
         @media (prefers-reduced-motion: no-preference) {
             .animate-in {
                 animation: fadeInUp 0.8s ease-out backwards;
+            }
+
+            h1.animate-in {
+                animation-name: headlineIn;
             }
 
             .delay-1 { animation-delay: 0.1s; }
