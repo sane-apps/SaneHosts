@@ -1,5 +1,17 @@
 # Session Handoff — SaneHosts
 
+## 2026-12-11 2:00 AM ET (claude, sane-local): inbox #2216 triage. Bug CONFIRMED by code reading: list update deletes hand-added blocks. Not fixed, nothing sent.
+
+- Source: hi@saneapps.com #2216 from contact@kwalitai.com (Arnaud Assad, KwalitAI, a paid code-review vendor). The email is a sales pitch (EUR 490 / EUR 290 report). It includes one free finding, and that finding is real. Sibling #2215 (same sender, "the privileged helper identifies its caller by process ID", security) is still needs_human and was not triaged here.
+- Confirmed at d554bc1: `BlocklistMerge.refreshed` (SaneHostsPackage/Sources/SaneHostsFeature/Services/BlocklistMerge.swift:44-46) keeps a previous entry only when `lineNumber == nil` AND its address is NOT in `HostAllowlist.blockingAddresses`. `HostEntry.lineNumber` defaults to nil (Models/HostEntry.swift:82). Add Entry (Views/ProfileDetailComponents.swift:196) and Duplicate entry (Views/ProfileDetailView.swift:599-606, `lineNumber: nil`) both make nil-lineNumber entries. Called from BlocklistUpdater.swift:84 (Update Now and the weekly auto-update). Result: on a list/preset profile a hand-added `0.0.0.0 foo.com` (or 127.0.0.1 / ::1) vanishes at the next update unless a downloaded list also has it; hand-added redirects to other IPs survive. This contradicts the 1.1.27 update copy that custom entries stay.
+- Existing test `refreshKeepsUserChoices` (Tests/SaneHostsFeatureTests/AllowlistAndListUpdateTests.swift:135) expects `0.0.0.0 old.example.com` with no lineNumber to be dropped, so it pins the current behaviour. A fix has to tell import leftovers apart from user-added entries.
+- Suggested fix: add a persisted `isUserAdded` (Codable, decodeIfPresent default false) to HostEntry; set it in Add Entry and Duplicate; in `refreshed` always keep `isUserAdded` entries. Saved data has no flag, so pick a one-time rule (for example, keep nil-lineNumber blocking entries whose host is not in the fresh lists on the first refresh after upgrade, or accept the loss and add a CHANGELOG note). New test: refresh a profile holding a hand-added `0.0.0.0` entry and expect it kept. Mac-only: swift test and customer UI proof on the Mini.
+- Draft reply (NOT sent; owner decides, no purchase recommended):
+  FROM: hi@saneapps.com
+  TO: contact@kwalitai.com
+  Subject: Re: SaneHosts: a list update removes blocks the user added by hand
+  Body: "Hi Arnaud, thanks, we checked and you are right: hand-added blocking entries are dropped by BlocklistMerge.refreshed on list updates. We'll fix it in the next SaneHosts release and credit KwalitAI in the changelog if you like. We'll pass on the full report for now. Stephan"
+
 ## 2026-11-18 5:20 PM ET (Claude helper, Air -> Mini): 1.1.28 NOT released yet; customer UI sweep failed twice, cause fixed, waiting for go-ahead to rerun
 
 - Goal: direct-download 1.1.28 (build 1128), the last of three app updates moving licence checks from Lemon Squeezy to license.saneapps.com. Buy links untouched (still Lemon Squeezy).
