@@ -1,5 +1,18 @@
 # Session Handoff — SaneHosts
 
+## 2026-12-11 2:05 AM ET (claude, sane-local): inbox #2215 security triage. CONFIRMED by code reading: root helper trusts its XPC caller by PID. Not fixed, nothing sent.
+
+- Source: hi@saneapps.com #2215 from contact@kwalitai.com (Arnaud Assad, KwalitAI; same sender as #2216), "SaneHosts: the privileged helper identifies its caller by process ID". Sent per SECURITY.md; not reproduced by the reporter, code reading only.
+- Confirmed at b3a6e39 (helper unchanged since b2b0cef, so identical at d554bc1 and in shipped 1.1.27/1.1.28): `HelperDelegate.validateConnection` (SaneHostsHelper/main.swift:49-80) reads `connection.processIdentifier`, resolves it with `SecCodeCopyGuestWithAttributes` + `kSecGuestAttributePid`, and checks the team/bundle requirement (line 62) against that PID. It runs once in `shouldAcceptNewConnection` (main.swift:25-46); every later call on the connection is trusted. A PID check can be raced (caller sends, then execs the genuine signed SaneHosts binary so the PID now resolves to it, or PID reuse). This is the well-known weak pattern for privileged XPC helpers.
+- Impact (agree with reporter): local attacker only, after the user approved the helper. An accepted caller can call `writeHostsFile` (main.swift:88) and replace /etc/hosts as root. `validateHostsContent` (main.swift:117-143) limits it to well-formed `IP hostname` lines, so no root code execution, but any domain on the Mac can be redirected (update servers, banks). `readHostsFile` and `flushDNSCache` are low value. Severity: medium (local, needs race, no code exec).
+- Fix (as reporter suggests, and correct for our 14.0 target, Config/Helper.xcconfig:14): in `listener(_:shouldAcceptNewConnection:)` call `newConnection.setCodeSigningRequirement(requirement)` (macOS 13+) with the same string as line 62, before `resume()`, and drop the PID lookup. The kernel then checks the audit token of every message. Requirement must keep `identifier "com.mrsane.SaneHosts"` and `certificate leaf[subject.OU] = "M78L6FXD48"` (Config/Shared.xcconfig:11,44). Proof needed on the Mini: signed Release build, helper re-registered, Apply a profile writes /etc/hosts (customer path still works), and an ad-hoc/unsigned XPC client to `com.mrsane.SaneHostsHelper` is refused (helper log "Rejected"/invalidated). Bump helper `HelperConstants.version` so installs pick up the new daemon.
+- Side finding (verified `gh api repos/sane-apps/SaneHosts/private-vulnerability-reporting` -> `{"enabled":false}`): SECURITY.md:47 offers GitHub private vulnerability reporting but it is OFF. Either enable it (owner action, repo setting) or drop that line.
+- Draft reply (NOT sent; owner decides; credit requested as "@arhuman (KwalitAI)"):
+  FROM: hi@saneapps.com
+  TO: contact@kwalitai.com
+  Subject: Re: SaneHosts: the privileged helper identifies its caller by process ID
+  Body: "Hi Arnaud, thanks for reporting this through SECURITY.md. We checked the helper and you are right: it validates the caller by PID. We'll move to setCodeSigningRequirement on the connection in the next SaneHosts release and credit @arhuman (KwalitAI) in the changelog. Stephan"
+
 ## 2026-12-11 2:00 AM ET (claude, sane-local): inbox #2216 triage. Bug CONFIRMED by code reading: list update deletes hand-added blocks. Not fixed, nothing sent.
 
 - Source: hi@saneapps.com #2216 from contact@kwalitai.com (Arnaud Assad, KwalitAI, a paid code-review vendor). The email is a sales pitch (EUR 490 / EUR 290 report). It includes one free finding, and that finding is real. Sibling #2215 (same sender, "the privileged helper identifies its caller by process ID", security) is still needs_human and was not triaged here.
