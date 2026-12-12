@@ -287,6 +287,7 @@
         .option-badge { white-space: nowrap; }
         @media (max-width: 600px) { .pros-cons { grid-template-columns: 1fr; } .option-header { gap: 12px; } }
 </style>
+    <link rel="stylesheet" href="/reading.css">
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -311,7 +312,7 @@
 # re-apply your own edits to ~/hosts.new, then:
 sudo cp ~/hosts.new /etc/hosts
 sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder</pre>
-        <p>It works, but it is easy to forget, and a half-finished download can leave you with a broken hosts file.</p>
+        <p>It works, but it is easy to forget, and a <span class="compound">half-finished</span> download can leave you with a broken hosts file.</p>
 
         <h2>The SaneHosts way</h2>
         <ul class="plain">

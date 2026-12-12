@@ -291,6 +291,7 @@
             .option-badge { white-space: nowrap; }
         @media (max-width: 600px) { .pros-cons { grid-template-columns: 1fr; } .option-header { gap: 12px; } }
 </style>
+    <link rel="stylesheet" href="/reading.css">
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -318,17 +319,17 @@
         <table class="cmp">
             <thead><tr><th></th><th>AdGuard for Mac</th><th>SaneHosts</th></tr></thead>
             <tbody>
-                <tr><th>How it blocks</th><td>Filters traffic of browsers and apps through its own engine (network driver)</td><td>Points blocked domains to 0.0.0.0 in /etc/hosts</td></tr>
-                <tr><th>Works in every app</th><td>Yes, browsers and apps</td><td>Yes, for every listed domain</td></tr>
-                <tr><th>Hides leftover ad boxes in pages</th><td>Yes (cosmetic filtering)</td><td>No</td></tr>
-                <tr><th>Ads from the same domain as content</th><td>Can filter page content</td><td>Can't block</td></tr>
-                <tr><th>HTTPS filtering</th><td>Yes, optional, with its own root certificate</td><td>Not used</td></tr>
-                <tr><th>Phishing and fraud protection</th><td>Yes</td><td>Malware domains via blocklists</td></tr>
-                <tr><th>What it changes on your Mac</th><td>Network driver; root certificate if HTTPS filtering is on</td><td>The hosts file, through a helper you approve once; automatic backups</td></tr>
-                <tr><th>Price</th><td>1-year or lifetime license; Personal 3 devices, Family 9</td><td>$14.99 once</td></tr>
-                <tr><th>Trial / refund</th><td>14-day trial; 30-day money back</td><td>14-day trial, no card</td></tr>
-                <tr><th>Platforms</th><td>License works on Windows, macOS, Android and iOS</td><td>Mac (macOS 14+)</td></tr>
-                <tr><th>Latest version</th><td>2.20</td><td>1.1.28</td></tr>
+                <tr><th>How it blocks</th><td data-app="AdGuard for Mac">Filters traffic of browsers and apps through its own engine (network driver)</td><td data-app="SaneHosts">Points blocked domains to 0.0.0.0 in /etc/hosts</td></tr>
+                <tr><th>Works in every app</th><td data-app="AdGuard for Mac">Yes, browsers and apps</td><td data-app="SaneHosts">Yes, for every listed domain</td></tr>
+                <tr><th>Hides leftover ad boxes in pages</th><td data-app="AdGuard for Mac">Yes (cosmetic filtering)</td><td data-app="SaneHosts">No</td></tr>
+                <tr><th>Ads from the same domain as content</th><td data-app="AdGuard for Mac">Can filter page content</td><td data-app="SaneHosts">Can't block</td></tr>
+                <tr><th>HTTPS filtering</th><td data-app="AdGuard for Mac">Yes, optional, with its own root certificate</td><td data-app="SaneHosts">Not used</td></tr>
+                <tr><th>Phishing and fraud protection</th><td data-app="AdGuard for Mac">Yes</td><td data-app="SaneHosts">Malware domains via blocklists</td></tr>
+                <tr><th>What it changes on your Mac</th><td data-app="AdGuard for Mac">Network driver; root certificate if HTTPS filtering is on</td><td data-app="SaneHosts">The hosts file, through a helper you approve once; automatic backups</td></tr>
+                <tr><th>Price</th><td data-app="AdGuard for Mac">1-year or lifetime license; Personal 3 devices, Family 9</td><td data-app="SaneHosts">$14.99 once</td></tr>
+                <tr><th>Trial / refund</th><td data-app="AdGuard for Mac">14-day trial; 30-day money back</td><td data-app="SaneHosts">14-day trial, no card</td></tr>
+                <tr><th>Platforms</th><td data-app="AdGuard for Mac">License works on Windows, macOS, Android and iOS</td><td data-app="SaneHosts">Mac (macOS 14+)</td></tr>
+                <tr><th>Latest version</th><td data-app="AdGuard for Mac">2.20</td><td data-app="SaneHosts">1.1.28</td></tr>
             </tbody>
         </table>
         </div>
@@ -356,7 +357,7 @@
 <h3>Can a hosts file block YouTube ads?</h3>
 <p>Not reliably. A hosts file blocks whole domains, so it can't block ads served from the same domain as the content. AdGuard filters the content of pages too, and its site says it removes video ads, banners and pop-ups.</p>
 <h3>How much does AdGuard for Mac cost compared with SaneHosts?</h3>
-<p>AdGuard sells Personal (3 devices) and Family (9 devices) licenses as 1-year or lifetime purchases, and one license works on Windows, macOS, Android and iOS. Its 14-day trial and 30-day money-back guarantee are stated on its site. SaneHosts is $14.99 once for the Mac after a 14-day trial with no card.</p>
+<p>AdGuard sells Personal (3 devices) and Family (9 devices) licenses as 1-year or lifetime purchases, and one license works on Windows, macOS, Android and iOS. Its 14-day trial and 30-day <span class="compound">money-back</span> guarantee are stated on its site. SaneHosts is $14.99 once for the Mac after a 14-day trial with no card.</p>
 <h3>Does SaneHosts use AdGuard's blocklists?</h3>
 <p>SaneHosts includes 30 curated blocklists from Steven Black, Hagezi, AdGuard and more, applied as hosts entries. That's not the same as running AdGuard's app, which also uses cosmetic and HTTPS filtering.</p>
 </section>

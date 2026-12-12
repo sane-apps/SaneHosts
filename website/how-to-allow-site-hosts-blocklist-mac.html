@@ -287,6 +287,7 @@
         .option-badge { white-space: nowrap; }
         @media (max-width: 600px) { .pros-cons { grid-template-columns: 1fr; } .option-header { gap: 12px; } }
 </style>
+    <link rel="stylesheet" href="/reading.css">
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -324,10 +325,10 @@ sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder</pre>
         </figure>
         <ol class="plain">
             <li>Find the blocked site in your profile's entries. The search box filters thousands of entries as you type.</li>
-            <li>Right-click it and choose <strong>Always Allow</strong>. SaneHosts saves it and applies the change at once.</li>
-            <li>To add a site by hand, click <strong>Allowed Sites</strong> in the sidebar and paste the address. A full link such as <code>https://shop.example.com/cart</code> is trimmed to <code>shop.example.com</code>.</li>
+            <li><span class="compound">Right-click</span> it and choose <strong>Always Allow</strong>. SaneHosts saves it and applies the change at once.</li>
+            <li>To add a site by hand, click <strong>Allowed Sites</strong> in the sidebar and paste the address. A full link such as <code>https://<wbr>shop.example.com/<wbr>cart</code> is trimmed to <code>shop.example.com</code>.</li>
         </ol>
-        <div class="note"><p>An allowed site covers its subdomains, so allowing <code>example.com</code> also allows <code>www.example.com</code>. Look-alikes such as <code>badexample.com</code> stay blocked.</p></div>
+        <div class="note"><p>An allowed site covers its subdomains, so allowing <code>example.com</code> also allows <code>www.example.com</code>. <span class="compound">Look-alikes</span> such as <code>badexample.com</code> stay blocked.</p></div>
 
         <h2>What stays the same</h2>
         <ul class="plain">

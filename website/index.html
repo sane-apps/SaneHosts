@@ -1526,6 +1526,20 @@
         .brew-install button:hover { background: #34527e; }
         .brew-install :focus-visible { outline: 2px solid #8adfff; outline-offset: -2px; }
     </style>
+<style id="viewport-adjustments">
+html {scroll-padding-bottom:110px}
+#sane-sticky-cta {bottom:calc(10px + env(safe-area-inset-bottom, 0px));box-sizing:border-box}
+#sane-sticky-cta[aria-hidden="true"] {visibility:hidden;pointer-events:none}
+#sane-sticky-cta a {display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box}
+#sane-sticky-cta .sane-sticky-cta__btn {background:#1755ae;color:white}
+#sane-sticky-cta .sane-sticky-cta__btn:hover {background:#0e468f}
+@media(max-width:440px){#sane-sticky-cta .sane-sticky-cta__text{display:none}#sane-sticky-cta .sane-sticky-cta__actions{flex:1;justify-content:space-evenly;font-size:14px}}
+@media(max-height:420px){#sane-sticky-cta{display:none}}
+
+.crypto-addr {display:block;max-width:100%;overflow-x:auto;white-space:nowrap;word-break:normal}
+img.crypto-logo {object-fit:contain}
+a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn),a.logo-family {display:inline-flex;align-items:center;min-height:28px}
+</style>
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -1674,7 +1688,7 @@
 
             <div class="reveal" style="margin-top: 64px; text-align: center; padding: 40px; border: 1px solid var(--accent-subtle); border-radius: 16px; background: var(--accent-subtle);">
                 <h2 class="section-title" style="margin-bottom: 8px;">Make It Yours</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 24px; font-size: 1rem;">Custom profiles. Hand-picked blocklists from security researchers. Import your own hosts file or URL. Merge protection levels or build from scratch.</p>
+                <p style="color: var(--text-secondary); margin-bottom: 24px; font-size: 1rem;">Custom profiles. Hand‑picked blocklists from security researchers. Import your own hosts file or URL. Merge protection levels or build from scratch.</p>
                 <div style="display: flex; gap: 24px; justify-content: center; flex-wrap: wrap;">
                     <div class="hero-image" style="max-width: 340px;">
                         <img src="images/sanehosts-customize.png" alt="SaneHosts More Options - custom profiles, templates, and merging">
@@ -1791,7 +1805,7 @@
                                 <span class="level-name">Kitchen Sink</span><br>
                                 <span class="level-tagline">Block everything possible</span>
                             </td>
-                            <td class="level-desc">Privacy Shield + fake news, phishing, crypto-mining and extra malware lists</td>
+                            <td class="level-desc">Privacy Shield + fake news, phishing, crypto‑mining and extra malware lists</td>
                             <td class="level-entries">~500K</td>
                         </tr>
                     </tbody>
@@ -1847,7 +1861,7 @@
                         </div>
                         <span class="level-entries">~500K</span>
                     </div>
-                    <p class="level-desc">Privacy Shield plus fake news, phishing, crypto-mining and extra malware lists.</p>
+                    <p class="level-desc">Privacy Shield plus fake news, phishing, crypto‑mining and extra malware lists.</p>
                 </article>
             </div>
             <p class="reveal" style="margin: 28px 0 0; text-align: center; font-size: 14.5px; color: var(--text-primary);">Pick your level in the app. <a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" data-cta="download_trial_levels" style="color: var(--accent); text-decoration: none; font-weight: 700;">Start 14-Day Trial</a> &mdash; free for 14 days, then $14.99 once.</p>
@@ -1878,7 +1892,7 @@
                 <div class="feature-item reveal">
                     <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
                     <h3>Hosts Data Stays Local</h3>
-                    <p>No cloud account. No personal-content upload. Automatic backups protect your profiles from corruption.</p>
+                    <p>No cloud account. No personal‑content upload. Automatic backups protect your profiles from corruption.</p>
                 </div>
             </div>
 
@@ -2183,7 +2197,7 @@
 
     <section style="padding: 60px 0 80px; text-align: center; overflow: hidden;">
         <div class="container">
-            <h2 class="section-title reveal">Trusted by Privacy-Conscious Mac Users</h2>
+            <h2 class="section-title reveal">Trusted by Privacy‑Conscious Mac Users</h2>
             <p class="reveal" style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 40px;">From the SaneApps community</p>
         </div>
         <div style="overflow: hidden; mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);">
@@ -2242,7 +2256,7 @@
 
     <footer>
         <div class="container">
-            <p class="footer-privacy"><strong>No personal-content upload</strong>. <strong>No cloud account</strong>. <strong>Your hosts data stays on your Mac</strong>.</p>
+            <p class="footer-privacy"><strong>No personal‑content upload</strong>. <strong>No cloud account</strong>. <strong>Your hosts data stays on your Mac</strong>.</p>
             <div class="footer-links">
                 <a href="guides.html">Guides</a>
                 <a href="https://github.com/sane-apps/SaneHosts">GitHub</a>
@@ -2343,7 +2357,21 @@
 </style>
 <script>
 (function(){var b=document.getElementById("sane-sticky-cta");if(!b)return;var f=document.querySelector("footer");
-function u(){var y=window.scrollY||0,h=window.innerHeight;var nearEnd=f&&f.getBoundingClientRect().top<h;var show=y>h*0.9&&!nearEnd;b.classList.toggle("is-visible",show);b.setAttribute("aria-hidden",show?"false":"true");b.querySelectorAll("a").forEach(function(a){a.tabIndex=show?0:-1})}
+var blockers = Array.from(document.querySelectorAll('main video, .dave-film, #feed-film, .demo-link, main button, main summary, main input, main select, main a[href], .brew-install'));
+function u() {
+  var h = window.innerHeight, box = b.getBoundingClientRect();
+  var show = window.scrollY > h * .9 && h > 420 && !(f && f.getBoundingClientRect().top < h);
+  if (show) {
+    var top = h - box.height - (parseFloat(getComputedStyle(b).bottom) || 0);
+    show = !blockers.some(function(el) {
+      var r = el.getBoundingClientRect();
+      return r.width && r.bottom > top - 4 && r.top < h && r.right > box.left && r.left < box.right;
+    });
+  }
+  b.classList.toggle('is-visible', show);
+  b.setAttribute('aria-hidden', String(!show));
+  b.querySelectorAll('a').forEach(function(a){a.tabIndex=show?0:-1});
+}
 window.addEventListener("scroll",u,{passive:true});window.addEventListener("resize",u);u();})();
 </script>
     <script>
