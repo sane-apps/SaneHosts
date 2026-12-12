@@ -1,5 +1,15 @@
 # Session Handoff — SaneHosts
 
+## 2026-12-12 2:55 PM ET (claude, sane-local): #2216 FIXED on main. List updates keep hand-added blocks. No release, and the reply to the reporter is still the owner's call.
+
+- Commits on origin/main: `d8fd793` adds `HostEntry.isUserAdded` (persisted, `decodeIfPresent` defaulting to false) plus the four tests, three of which fail at that commit; `738576d` fixes `BlocklistMerge.refreshed`, marks what Add Entry and Duplicate create, and adds the CHANGELOG entry.
+- Upgrade rule for profiles saved before the flag: on refresh, a blocking entry with no line number whose hostnames the fresh lists no longer name is treated as hand-added and marked. Losing a block someone typed is worse than carrying one stale line, so an old import leftover can now survive on such a profile. Leftovers the lists still name are deduplicated against the fresh copy, as before.
+- The recovered mark only reaches disk when the refresh also changes list content, because `BlocklistUpdater` writes `entries` only when the signature changed (and `signature(of:)` ignores the flag, so a marking-only refresh never rewrites /etc/hosts). The rule is deterministic, so it re-applies on every refresh until then.
+- Proof on the Mac mini: `SaneMaster verify` passed, 159 tests in 44s (receipt `be29f3e77ccefb020a96c55354192fd4`), against 156 before this change. Failing-first evidence: at `d8fd793` the List updates suite failed 3 of 11 with 9 issues (`swift test --filter BlocklistUpdateTests` in a scratch copy), and all 11 pass at `738576d`.
+- Not done, on purpose: no version bump, no release, no appcast, nothing sent to the reporter. The 1.1.27 copy promising that custom entries stay is now true, so whoever replies can say the fix is on main and unreleased.
+- The pre-push hook did not run: this clone has no hooks installed and swiftlint is not available on Linux. `SaneMaster verify`, which is what the hook runs, was run on the mini against the pushed tip instead.
+- Sibling #2215 (helper trusts its XPC caller by PID) is untouched.
+
 ## 2026-12-11 2:05 AM ET (claude, sane-local): inbox #2215 security triage. CONFIRMED by code reading: root helper trusts its XPC caller by PID. Not fixed, nothing sent.
 
 - Source: hi@saneapps.com #2215 from contact@kwalitai.com (Arnaud Assad, KwalitAI; same sender as #2216), "SaneHosts: the privileged helper identifies its caller by process ID". Sent per SECURITY.md; not reproduced by the reporter, code reading only.
