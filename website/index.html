@@ -1486,6 +1486,46 @@
 }
 </style>
 <style>@media(max-width:360px){#sane-sticky-cta .sane-sticky-cta__text{display:none}#sane-sticky-cta .sane-sticky-cta__actions{justify-content:space-around;width:100%;font-size:14px}}</style>
+    <style>
+        .brew-install {
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+            width: fit-content;
+            max-width: 100%;
+            margin: 8px auto 0;
+            padding: 3px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid #53617a;
+            border-radius: 12px;
+        }
+        .brew-install code {
+            min-width: 0;
+            padding: 12px 18px 12px 10px;
+            mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+            white-space: nowrap;
+            overflow-x: auto;
+            font: 13px/20px ui-monospace, monospace;
+            text-align: left;
+            user-select: all;
+            -webkit-user-select: all;
+        }
+        .brew-install button {
+            flex: none;
+            min-height: 44px;
+            min-width: 72px;
+            padding: 0 8px;
+            border: 0;
+            border-radius: 8px;
+            background: #263c5c;
+            color: #eff6ff;
+            font: 600 14px system-ui, sans-serif;
+            cursor: pointer;
+        }
+        .brew-install button:hover { background: #34527e; }
+        .brew-install :focus-visible { outline: 2px solid #8adfff; outline-offset: -2px; }
+    </style>
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -1612,7 +1652,10 @@
             </div>
             </div>
             <p class="animate-in delay-4 hero-pricing-footer" style="color: var(--text-muted); font-size: 0.85rem; margin-top: var(--phi-sm, 8px); margin-bottom: 36px; text-align: center;">
-                <code style="background: var(--bg-card); padding: 4px 10px; border-radius: 6px; font-size: 0.8125rem; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer;" onclick="copyToClipboard(this)" title="Click to copy">brew install --cask sane-apps/tap/sanehosts</code>
+                <span class="brew-install">
+                    <code tabindex="0" aria-label="Homebrew install command">brew install --cask sane-apps/tap/sanehosts</code>
+                    <button type="button" aria-label="Copy Homebrew command" aria-live="polite">Copy</button>
+                </span>
             </p>
             <p class="animate-in delay-4" style="margin: 0 auto 30px; font-size: 14.5px; color: var(--text-primary); text-align: center;"><a href="https://go.saneapps.com/buy/bundle?ref=sanehosts-hero" data-cta="buy_bundle_hero" style="color: var(--accent); text-decoration: none; font-weight: 700;">Or get all three Mac apps with one key &rarr;</a></p>
 
@@ -1978,7 +2021,10 @@
             <details class="faq-item"><summary>Why not edit the hosts file myself?</summary><p>You can, with <code>sudo nano /etc/hosts</code> in Terminal. There's no undo, and one typo can break name resolution. SaneHosts gives you 30 curated lists, weekly updates, Allowed Sites, automatic backups and a DNS flush in one click.</p></details>
             <details class="faq-item"><summary>Is SaneHosts a Gas Mask alternative?</summary><p>Yes. Gas Mask's last release (0.8.6) was in February 2020 and is Intel-only. SaneHosts is native on Apple silicon, with 30 curated blocklists and five protection levels. <a href="mac-hosts-file-manager-compared.html">Compare hosts managers</a>.</p></details>
             <details class="faq-item"><summary>Is SaneHosts still maintained?</summary><p>Yes. Version 1.0 shipped in January 2026 and updates have kept coming ever since. They install from inside the app, and I answer email at hi@saneapps.com.</p></details>
-            <details class="faq-item"><summary>What do I need?</summary><p>macOS 14 Sonoma or later. SaneHosts is a direct download (or <code>brew install --cask sane-apps/tap/sanehosts</code>), because writing the system hosts file needs local system access.</p></details>
+            <details class="faq-item"><summary>What do I need?</summary><p>macOS 14 Sonoma or later. SaneHosts needs local access to write the system hosts file. Download it directly or install it with Homebrew. <span class="brew-install">
+                    <code tabindex="0" aria-label="Homebrew install command">brew install --cask sane-apps/tap/sanehosts</code>
+                    <button type="button" aria-label="Copy Homebrew command" aria-live="polite">Copy</button>
+                </span></p></details>
             </div>
         </div>
     </section>
@@ -2300,5 +2346,32 @@
 function u(){var y=window.scrollY||0,h=window.innerHeight;var nearEnd=f&&f.getBoundingClientRect().top<h;var show=y>h*0.9&&!nearEnd;b.classList.toggle("is-visible",show);b.setAttribute("aria-hidden",show?"false":"true");b.querySelectorAll("a").forEach(function(a){a.tabIndex=show?0:-1})}
 window.addEventListener("scroll",u,{passive:true});window.addEventListener("resize",u);u();})();
 </script>
+    <script>
+        document.querySelectorAll('.brew-install button').forEach(button => {
+            const code = button.previousElementSibling;
+            let reset;
+            button.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(code.textContent);
+                    button.textContent = 'Copied';
+                } catch {
+                    const range = document.createRange();
+                    range.selectNodeContents(code);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    let copied = false;
+                    try { copied = document.execCommand('copy'); } catch {}
+                    button.textContent = copied ? 'Copied' : 'Selected';
+                }
+                button.setAttribute('aria-label', button.textContent + ' Homebrew command');
+                clearTimeout(reset);
+                reset = setTimeout(() => {
+                    button.textContent = 'Copy';
+                    button.setAttribute('aria-label', 'Copy Homebrew command');
+                }, 2400);
+            });
+        });
+    </script>
 </body>
 </html>
