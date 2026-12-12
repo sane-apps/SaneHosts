@@ -67,7 +67,7 @@
       ],
       "description": "Block ads, trackers, and distractions at the system level using your Mac's built-in hosts file. Allow the sites you need, keep blocklists current, and optionally lock changes behind Touch ID.",
       "image": "https://sanehosts.com/favicon.png",
-      "downloadUrl": "https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip",
+      "downloadUrl": "https://sanehosts.com/download",
       "author": {
         "@type": "Person",
         "name": "Mr. Sane",
@@ -744,76 +744,6 @@
             transform: translateY(-2px);
         }
 
-        .crypto-addresses {
-            max-width: 600px;
-            margin: 0 auto;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 24px;
-        }
-
-        .crypto-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .crypto-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .crypto-logo {
-            flex-shrink: 0;
-            border-radius: 50%;
-        }
-
-        .crypto-addr {
-            background: var(--bg-primary);
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 0.875rem;
-            color: var(--text-secondary);
-            cursor: pointer;
-            transition: all 0.2s;
-            flex: 1;
-            text-align: left;
-            word-break: break-all;
-            border: 1px solid transparent;
-        }
-
-        .crypto-btc:hover .crypto-addr {
-            background: rgba(247, 147, 26, 0.2);
-            color: #F7931A;
-            border-color: #F7931A;
-        }
-
-        .crypto-sol:hover .crypto-addr {
-            background: rgba(153, 69, 255, 0.2);
-            color: #9945FF;
-            border-color: #9945FF;
-        }
-
-        .crypto-zec:hover .crypto-addr {
-            background: rgba(244, 183, 40, 0.2);
-            color: #F4B728;
-            border-color: #F4B728;
-        }
-
-        .crypto-eth:hover .crypto-addr {
-            background: rgba(98, 126, 234, 0.2);
-            color: #627EEA;
-            border-color: #627EEA;
-        }
-
-        .crypto-hint {
-            font-size: 0.85rem;
-            color: var(--accent);
-            font-weight: 500;
-            margin-top: 12px;
-        }
 
         /* Cross-Sell Section */
         .more-apps {
@@ -1536,8 +1466,6 @@ html {scroll-padding-bottom:110px}
 @media(max-width:440px){#sane-sticky-cta .sane-sticky-cta__text{display:none}#sane-sticky-cta .sane-sticky-cta__actions{flex:1;justify-content:space-evenly;font-size:14px}}
 @media(max-height:420px){#sane-sticky-cta{display:none}}
 
-.crypto-addr {display:block;max-width:100%;overflow-x:auto;white-space:nowrap;word-break:normal}
-img.crypto-logo {object-fit:contain}
 a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn),a.logo-family {display:inline-flex;align-items:center;min-height:28px}
 </style>
 <style>
@@ -1547,6 +1475,22 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
 .review-grid .testimonial-marquee>div:nth-child(n+5){display:none}
 @media(max-width:660px){.review-grid .testimonial-marquee{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+    <style>
+        .purchase { text-align: center; padding: 36px 0; }
+        .purchase h2 { font-size: clamp(1.55rem, 4vw, 2.2rem); }
+        .purchase p { color: var(--text-secondary); margin: 12px auto; max-width: 52ch; }
+        .purchase a { color: #81dfff; text-decoration: underline; }
+        .purchase-actions { margin: 20px auto; display: flex; gap: 10px 24px; flex-wrap: wrap; align-items: center; justify-content: center; }
+        .purchase-actions a { display: inline-flex; width: auto; padding: 12px 16px; font-weight: 700; }
+        .purchase-actions .pricing-cta-pro { background: #1659b9; color: white; text-decoration: none; }
+        #faq { padding: 16px 0; text-align: center; }
+        #faq > .container > summary { color: #81dfff; font-weight: 600; cursor: pointer; }
+        footer .footer-links { flex-flow: row wrap; gap: 6px 18px; justify-content: center; }
+        footer .footer-links a { display: inline-flex; align-items: center; min-height: 40px; }
+        #faq details { margin-top: 8px; }
+        #faq summary { padding: 12px 16px; }
+    </style>
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -1563,13 +1507,11 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
             <div class="nav-links">
                 <a href="#watch">Watch</a>
                 <a href="#protection">Protection</a>
-                <a href="#features">Features</a>
-                <a href="#comparison">Why SaneHosts</a>
                 <a href="#pricing">Pricing</a>
                 <a href="guides.html">Guides</a>
-                <a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" class="nav-cta" style="display: inline-flex; align-items: center;">
+                <a href="/download" class="nav-cta" style="display: inline-flex; align-items: center;">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Start 14-Day Trial
+                    Try free for 14 days
                 </a>
             </div>
             <button class="hamburger" onclick="toggleMobileNav()" aria-label="Menu">
@@ -1583,12 +1525,10 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
         <p class="mobile-nav-section">Navigation</p>
         <a href="#watch" onclick="toggleMobileNav()">Watch</a>
         <a href="#protection" onclick="toggleMobileNav()">Protection Levels</a>
-        <a href="#features" onclick="toggleMobileNav()">Features</a>
-        <a href="#comparison" onclick="toggleMobileNav()">Why SaneHosts</a>
         <a href="#pricing" onclick="toggleMobileNav()">Pricing</a>
         <a href="guides.html" onclick="toggleMobileNav()">Guides</a>
         <a href="https://go.saneapps.com/buy/sanehosts?ref=website-menu" data-cta="buy_pro">Buy SaneHosts · $14.99 once</a>
-        <a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" class="mobile-nav-cta" data-cta="download_trial">Download the 14-day trial</a>
+        <a href="/download" class="mobile-nav-cta" data-cta="download_trial">Try free for 14 days</a>
     </div>
 
     <!-- ============================================ -->
@@ -1602,7 +1542,8 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
 
             <div id="pricing" class="animate-in delay-4" style="scroll-margin-top:120px; margin: 12px auto 14px; text-align: center;">
                 <a class="pricing-cta pricing-cta-pro" href="https://go.saneapps.com/buy/sanehosts?ref=website-hero" data-cta="buy_pro" style="display:inline-flex;width:auto;justify-content:center;min-width:240px;background:#1659b9;color:white">Buy SaneHosts · $14.99 once</a>
-                <p style="margin:10px 0;color:var(--text-secondary)"><a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" data-cta="download_trial" style="display:inline-block;padding:10px 0;color:#81dfff;font-weight:700">Try free for 14 days</a> · No card needed</p>
+                <p style="margin:10px 0;color:var(--text-secondary)"><a href="/download" data-cta="download_trial" style="display:inline-block;padding:10px 0;color:#81dfff;font-weight:700">Try free for 14 days</a> · No card needed</p>
+                <script defer src="https://saneapps.com/assets/download-email-v1.js" data-product="sanehosts" crossorigin="anonymous" integrity="sha384-6bez9qITCbJZddURGwgPyOWx8Pr7yRPHRVB/hhr8lsxDmOm0/5xvs4yd70+c004a"></script>
             </div>
             </div><div class="dave-film" id="watch">
   <video controls playsinline preload="none" poster="/films/c2ae1202/16x9.jpg" aria-label="Dave vs. The Pop-up Swarm. Dave wants a soup recipe. See how he blocks distractions and keeps the recipe with SaneHosts.">
@@ -1659,27 +1600,15 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
                 <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 1rem;">SaneHosts is a direct Mac download, because blocking in every app needs access to your Mac's hosts file. Approve its helper once in System Settings with your Mac password. After that, changes apply without a prompt, and automatic backups let you roll back any time.</p>
             </div>
 
-            <div class="reveal" style="margin-top: 64px; text-align: center; padding: 40px; border: 1px solid var(--accent-subtle); border-radius: 16px; background: var(--accent-subtle);">
-                <h2 class="section-title" style="margin-bottom: 8px;">Make It Yours</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 24px; font-size: 1rem;">Custom profiles. Hand‑picked blocklists from security researchers. Import your own hosts file or URL. Merge protection levels or build from scratch.</p>
-                <div style="display: flex; gap: 24px; justify-content: center; flex-wrap: wrap;">
-                    <div class="hero-image" style="max-width: 340px;">
-                        <img src="images/sanehosts-customize.png" alt="SaneHosts More Options - custom profiles, templates, and merging">
-                    </div>
-                    <div class="hero-image" style="max-width: 340px;">
-                        <picture><source srcset="images/sanehosts-import.webp" type="image/webp"><img src="images/sanehosts-import.png" alt="SaneHosts Import Blocklists - choose from curated security researcher lists" width="1018" height="1174" loading="lazy" decoding="async"></picture>
-                    </div>
-                </div>
-            </div>
+            <p>Listed in <a href="https://github.com/StevenBlack/hosts" style="color:#81dfff">StevenBlack/hosts</a></p>
         </div>
     </section>
 
-    <section id="allowlist" aria-labelledby="dave-title">
+    <section id="allowlist" aria-labelledby="dave-title" style="padding:24px 0">
         <div class="container" id="raw-capture-allow">
             <div>
-                <p class="dave-kicker">Dave vs. the Pop-up Swarm</p>
-                <h2 id="dave-title">Dave visited a recipe. Forty things visited Dave.</h2>
-                <p>SaneHosts blocks known ad and tracker domains across your Mac. If the recipe gets caught too, add the site to Allowed Sites and keep the rest of your blocklist active.</p>
+                <h2 id="dave-title">Allow one site without turning off blocking</h2>
+                <p>Add a domain to your allowlist and keep the rest of your blocklist active.</p>
                 <a class="allow-guide" href="how-to-allow-site-hosts-blocklist-mac.html">See how to unblock one site &rarr;</a>
             </div>
             <div class="block-video-wrap">
@@ -1691,11 +1620,9 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
         </div>
     </section>
 
-    <!-- ============================================ -->
-    <!-- SECTION 2: PROTECTION LEVELS (MOVED UP)     -->
-    <!-- ============================================ -->
-    <!-- Raw capture: the unedited catalog loop (muted autoplay; guarded by the site's reduced-motion JS) -->
-    <section id="raw-capture" style="padding: 72px 0 10px; scroll-margin-top: 110px; overflow-x: clip;">
+    <details class="container" style="text-align:center; padding:8px 0">
+        <summary style="cursor:pointer; color:#81dfff; padding:14px">Watch the blocklist catalog demo</summary>
+    <section id="raw-capture" style="padding: 12px 0 10px; scroll-margin-top: 110px; overflow-x: clip;">
         <style>
             #raw-capture .watch-wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; text-align: center; }
             #raw-capture .watch-kicker { font-size: 14px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
@@ -1705,7 +1632,7 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
             <p class="watch-kicker">30 curated lists, one checkbox each</p>
             <h2>The blocklist catalog, unedited</h2>
             <div class="block-video-wrap" style="margin: 0 auto;">
-                <video class="block-video" autoplay muted loop playsinline preload="none" width="1260" height="800" poster="demo/sanehosts-demo-poster.jpg" aria-label="Screen recording: SaneHosts with the Essentials profile active opens the Import Blocklists catalog of curated lists, and selecting AdAway Default updates the merge count to four blocklists">
+                <video class="block-video" controls muted loop playsinline preload="none" width="1260" height="800" poster="demo/sanehosts-demo-poster.jpg" aria-label="Screen recording: SaneHosts with the Essentials profile active opens the Import Blocklists catalog of curated lists, and selecting AdAway Default updates the merge count to four blocklists">
                     <source src="demo/sanehosts-block-demo.mp4" type="video/mp4">
                 </video>
                 <p class="block-video-caption">186K entries active, plus a curated catalog one checkbox away.</p>
@@ -1725,7 +1652,11 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
 </script>
     </section>
 
-    <section class="protection-levels" id="protection">
+    </details>
+
+    <details class="container" id="protection" style="scroll-margin-top:110px; text-align:center; padding:8px 0">
+        <summary style="cursor:pointer; color:#81dfff; padding:14px">Compare the five protection levels</summary>
+        <section class="protection-levels" style="padding:12px 0">
         <div class="container">
             <h2 class="section-title reveal">Pick Your Protection Level</h2>
             <p class="section-subtitle reveal">Five curated levels. Each bundles the right blocklists for your needs. Choose one and go.</p>
@@ -1838,149 +1769,7 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
             </div>
         </div>
     </section>
-
-    <!-- ============================================ -->
-    <!-- SECTION 3: FEATURES                         -->
-    <!-- ============================================ -->
-
-    <!-- 5b: Core Features -->
-    <section class="features" id="features">
-        <div class="container">
-            <h2 class="section-title reveal">Block More. Fiddle Less.</h2>
-            <p class="section-subtitle reveal">30 curated blocklists from Steven Black, Hagezi, AdGuard, and more.</p>
-
-            <div class="features-row">
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-5"/></svg></div>
-                    <h3>Skip the Terminal</h3>
-                    <p>No commands and no manual editing. SaneHosts writes the hosts file for you and checks every entry first.</p>
-                </div>
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5fa8d3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-                    <h3>Protect Every App</h3>
-                    <p>Not just browsers. Safari, Chrome, Slack, games: every app on your Mac skips the blocked domains.</p>
-                </div>
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
-                    <h3>Hosts Data Stays Local</h3>
-                    <p>No cloud account. No personal‑content upload. Automatic backups protect your profiles from corruption.</p>
-                </div>
-            </div>
-
-            <div class="features-row" style="margin-top: 24px;">
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></div>
-                    <h3>A Profile for Every Mode</h3>
-                    <p>Create profiles for work, family and focus. Switch instantly from the menu bar.</p>
-                </div>
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></div>
-                    <h3>Changes Work Instantly</h3>
-                    <p>SaneHosts clears the DNS cache (your Mac's memory of recent web addresses) every time you activate or switch a profile.</p>
-                </div>
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v4"/><path d="M7.5 7a5 5 0 0 1 9 0"/><path d="M4.5 9.5a8 8 0 0 1 3-3.5"/><path d="M16.5 6a8 8 0 0 1 3 3.5"/><path d="M4.5 14.5a8 8 0 0 0 2 3.5"/><path d="M17.5 18a8 8 0 0 0 2-3.5"/><path d="M9.5 5a5 5 0 0 0-2.5 4v3a5 5 0 0 0 1 3"/><path d="M14.5 5a5 5 0 0 1 2.5 4v3a5 5 0 0 1-3 4.5"/><path d="M12 18v-4"/></svg></div>
-                    <h3>Lock It With Touch ID</h3>
-                    <p>Turn on the optional Protection Lock, and turning protection off or switching profiles asks for Touch ID or your Mac password first.</p>
-                </div>
-            </div>
-
-            <div class="features-row" style="margin-top: 24px;">
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div>
-                    <h3>Never Lose a Site You Need</h3>
-                    <p>A list breaks a site you need? Right-click it and choose Always Allow. It stays unblocked on every profile, subdomains included.</p>
-                </div>
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5fa8d3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg></div>
-                    <h3>Lists That Stay Current</h3>
-                    <p>Update Now on any list-based profile, or let SaneHosts refresh the active profile every week. If a list fails to download, nothing changes.</p>
-                </div>
-                <div class="feature-item reveal">
-                    <div class="feature-icon-small"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg></div>
-                    <h3>Bring Your Own Lists</h3>
-                    <p>Import a hosts file from your Mac or any HTTPS list. File-based profiles refresh from the file with one click.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- How It Works content moved into hero section above -->
-
-    <!-- 5d: Comparison -->
-    <section class="comparison" id="comparison">
-        <div class="container">
-            <h2 class="section-title reveal">Why SaneHosts?</h2>
-            <p class="section-subtitle reveal">Browser ad blockers stop at the browser, so every other app still loads ads and trackers. SaneHosts blocks them across your whole Mac. No VPN, no cloud, no subscription.</p>
-            <div class="comparison-table-wrapper reveal">
-                <table class="comparison-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Feature</th>
-                            <th scope="col" class="highlight-col">SaneHosts</th>
-                            <th>Browser Extensions</th>
-                            <th>VPN Blockers</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="feature-name">Works in all apps</td>
-                            <td class="highlight-col"><span class="check">&#10003;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                            <td><span class="check">&#10003;</span></td>
-                        </tr>
-                        <tr>
-                            <td class="feature-name">Hosts data stays local</td>
-                            <td class="highlight-col"><span class="check">&#10003;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                        </tr>
-                        <tr>
-                            <td class="feature-name">No subscription</td>
-                            <td class="highlight-col"><span class="check">&#10003;</span></td>
-                            <td><span class="check">&#10003;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                        </tr>
-                        <tr>
-                            <td class="feature-name">No speed impact</td>
-                            <td class="highlight-col"><span class="check">&#10003;</span></td>
-                            <td><span class="check">&#10003;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                        </tr>
-                        <tr>
-                            <td class="feature-name">macOS auth protected</td>
-                            <td class="highlight-col"><span class="check">&#10003;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                            <td><span class="cross">&#10007;</span></td>
-                        </tr>
-                        <tr>
-                            <td class="feature-name">Transparent Code</td>
-                            <td class="highlight-col"><span class="check">&#10003;</span></td>
-                            <td>Some</td>
-                            <td><span class="cross">&#10007;</span></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-
-    <!-- Transparent Code Section -->
-    <section class="open-source" id="transparent">
-        <div class="container">
-            <div class="open-source-card reveal">
-                <h2>100% Transparent Code &amp; Trusted</h2>
-                <p class="tagline">Listed in StevenBlack/hosts. Every line of code public.</p>
-                <p>I'm Mr. Sane, one independent developer. I built SaneHosts so blocking ads in every app takes one click, not a Terminal session. It is an <strong>officially listed tool</strong> in the <a href="https://github.com/StevenBlack/hosts" style="color: var(--accent); text-decoration: none;">StevenBlack/hosts</a> repository, the gold standard for unified hosts files, and every release is signed and notarized for macOS. Questions? I answer email at hi@saneapps.com.</p>
-                <div style="margin-top: 32px;">
-                    <a href="https://github.com/sane-apps/SaneHosts" class="btn btn-secondary">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                        View Source Code
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
+    </details>
 
     <!-- FAQ (visible copy and FAQPage JSON-LD come from one list; keep them in sync) -->
     <style>
@@ -1992,8 +1781,8 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
 .home-faq .faq-item a { color: var(--accent); }
 </style>
     <section class="home-faq" id="faq">
-        <div class="container">
-            <h2 class="section-title">Questions</h2>
+        <details class="container">
+            <summary>Questions about SaneHosts</summary>
             <div class="faq-list">
             <details class="faq-item"><summary>How much does SaneHosts cost?</summary><p>$14.99 once after a 14-day trial with every feature and no credit card. There's no subscription. It's also in the $34.99 SaneApps Everything Bundle.</p></details>
             <details class="faq-item"><summary>How does SaneHosts block ads in every app?</summary><p>It manages your Mac's built-in hosts file, which apps check before asking DNS. Domains on your chosen blocklists point nowhere, so Safari, Chrome, Slack and games all skip them. No VPN and no proxy.</p></details>
@@ -2010,7 +1799,7 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
                     <button type="button" aria-label="Copy Homebrew command" aria-live="polite">Copy</button>
                 </span></p></details>
             </div>
-        </div>
+        </details>
     </section>
     <script type="application/ld+json">
 {
@@ -2110,107 +1899,32 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
     </script>
 
 
-    <section style="padding: 60px 0; border-top: 1px solid var(--border-subtle);">
-        <details class="container" style="text-align:center"><summary style="cursor:pointer;padding:14px">Support SaneHosts with cryptocurrency</summary>
+    <section class="purchase" id="get-started">
         <div class="container">
-            <div class="crypto-addresses reveal">
-                <div class="crypto-grid">
-                    <div class="crypto-item crypto-btc">
-                        <img class="crypto-logo" src="https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/btc.svg" alt="BTC" width="24" height="24">
-                        <code class="crypto-addr" onclick="copyToClipboard(this)">3Go9nJu3dj2qaa4EAYXrTsTf5AnhcrPQke</code>
-                    </div>
-                    <div class="crypto-item crypto-eth">
-                        <img class="crypto-logo" src="https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/eth.svg" alt="ETH" width="24" height="24">
-                        <code class="crypto-addr" onclick="copyToClipboard(this)">0x026668feA51c27F0803055B8c0d881ac2F1e7C3e</code>
-                    </div>
-                    <div class="crypto-item crypto-sol">
-                        <img class="crypto-logo" src="https://cryptologos.cc/logos/solana-sol-logo.svg" alt="SOL" width="24" height="24">
-                        <code class="crypto-addr" onclick="copyToClipboard(this)">FBvU83GUmwEYk3HMwZh3GBorGvrVVWSPb8VLCKeLiWZZ</code>
-                    </div>
-                    <div class="crypto-item crypto-zec">
-                        <img class="crypto-logo" src="https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/zec.svg" alt="ZEC" width="24" height="24">
-                        <code class="crypto-addr" onclick="copyToClipboard(this)">t1PaQ7LSoRDVvXLaQTWmy5tKUAiKxuE9hBN</code>
-                    </div>
-                </div>
-                <p class="crypto-hint" style="font-size: 0.9rem; color: var(--accent); font-weight: 500; margin-top: 12px;">Click any address to copy</p>
+            <h2>Get SaneHosts for Mac</h2>
+            <div class="purchase-actions">
+                <a class="pricing-cta pricing-cta-pro" href="https://go.saneapps.com/buy/sanehosts?ref=website-close" data-cta="buy_pro">Buy SaneHosts · $14.99 once</a>
+                <a href="/download" data-cta="download_trial">Try free for 14 days</a>
             </div>
-        </div>
-        </details>
-    </section>
-
-    <section style="padding: 60px 0 80px; text-align: center; overflow: hidden;">
-        <div class="container">
-            <h2 class="section-title reveal">Trusted by Privacy‑Conscious Mac Users</h2>
-            <p class="reveal" style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 40px;">From the SaneApps community</p>
-        </div>
-        <div class="review-grid">
-            <div class="testimonial-marquee" style="display: flex; gap: 20px; width: max-content;">
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"Actually local and no telemetry is the only way to do this, cool, will check it."</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">@manuotel (X)</div>
-                </div>
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"I really think your app deserves much more recognition. I'm rooting for you!"</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">@3ryooo (X)</div>
-                </div>
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"Damn! This looks great. I have been desperately looking for a FOSS alternative."</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">u/JustABro_2321 (Reddit)</div>
-                </div>
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"This is awesome! Congrats man!"</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">@dyoburon (X)</div>
-                </div>
-                <!-- Duplicated for seamless loop -->
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"Actually local and no telemetry is the only way to do this, cool, will check it."</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">@manuotel (X)</div>
-                </div>
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"I really think your app deserves much more recognition. I'm rooting for you!"</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">@3ryooo (X)</div>
-                </div>
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"Damn! This looks great. I have been desperately looking for a FOSS alternative."</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">u/JustABro_2321 (Reddit)</div>
-                </div>
-                <div style="background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px 28px; border: 1px solid var(--border); text-align: left; min-width: 340px; max-width: 340px; flex-shrink: 0;">
-                    <p style="font-style: italic; color: var(--text-primary); margin-bottom: 16px; font-size: 0.95rem; line-height: 1.6;">"This is awesome! Congrats man!"</p>
-                    <div style="color: var(--accent); font-size: 0.9rem; font-weight: 500;">@dyoburon (X)</div>
-                </div>
-            </div>
-        </div>
-        <div class="container reveal" style="margin-top: 48px; text-align: center;">
-            <p style="color: var(--text-primary); font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">Block ads and trackers in every app on your Mac.</p>
-            <a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" class="pricing-cta pricing-cta-pro" style="display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 240px;" data-cta="download_trial_final">Start 14-Day Trial</a>
-            <a href="https://go.saneapps.com/buy/sanehosts?ref=website" data-cta="buy_pro" style="display:block;color:var(--accent);padding:14px">Buy SaneHosts for $14.99 once</a>
-        </div>
-        <div class="container" id="bundle" style="scroll-margin-top: 110px;">
-            <div class="reveal" style="max-width: 780px; margin: 56px auto 0; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: rgba(92, 232, 255, 0.08); text-align: center;">
-                <p style="color: var(--text-primary); font-weight: 700; margin-bottom: 6px;">Save $9.98 when you buy all three Mac apps</p>
-                <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 14px;">One key unlocks SaneClip, SaneClick and SaneHosts for $34.99.</p>
-                <a href="https://go.saneapps.com/buy/bundle?ref=sanehosts-pricing" class="pricing-cta pricing-cta-pro" style="display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 220px;" data-cta="buy_bundle">Get the bundle</a>
-                <a href="https://saneapps.com/bundle" style="display: inline-flex; margin-left: 14px; color: var(--accent); font-weight: 700; text-decoration: none;">See included apps &rarr;</a>
-            </div>
+            <p id="bundle"><a href="https://saneapps.com/bundle">Save $9.98 with the $34.99 bundle</a> of SaneClip, SaneClick and SaneHosts.</p>
         </div>
     </section>
-    <style>@keyframes testimonialScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }</style>
     </main>
 
     <footer>
         <div class="container">
             <p class="footer-privacy"><strong>No personal‑content upload</strong>. <strong>No cloud account</strong>. <strong>Your hosts data stays on your Mac</strong>.</p>
             <div class="footer-links">
+                <a href="https://saneapps.com/license-kit/">Sell your own Mac app?</a>
                 <a href="guides.html">Guides</a>
                 <a href="https://github.com/sane-apps/SaneHosts">GitHub</a>
                 <a href="privacy.html">Privacy</a>
                 <a href="https://github.com/sane-apps/SaneHosts/issues">Help</a>
                 <a href="mailto:hi@saneapps.com">Contact</a>
                 <a href="https://github.com/sane-apps/SaneHosts/blob/main/LICENSE">License</a>
-                <a href="https://github.com/sponsors/MrSaneApps"><svg height="12" viewBox="0 0 16 16" width="12" fill="#ea4aaa" style="vertical-align: -1px; margin-right: 3px;"><path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 008 13.393a20.561 20.561 0 003.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.75.75 0 01-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5zM8 14.25l-.345.666-.002-.001-.006-.003-.018-.01a7.643 7.643 0 01-.31-.17 22.075 22.075 0 01-3.434-2.414C2.045 10.731 0 8.35 0 5.5 0 2.836 2.086 1 4.25 1 5.797 1 7.153 1.802 8 3.02 8.847 1.802 10.203 1 11.75 1 13.914 1 16 2.836 16 5.5c0 2.85-2.045 5.231-3.885 6.818a22.08 22.08 0 01-3.744 2.584l-.018.01-.006.003h-.002L8 14.25z"/></svg>Sponsor</a>
+                <a href="https://github.com/sponsors/MrSaneApps"><svg height="12" viewBox="0 0 16 16" width="12" fill="#ea4aaa" style="vertical-align: -1px; margin-right: 3px;"><path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 008 13.393a20.561 20.561 0 003.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.75.75 0 01-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5zM8 14.25l-.345.666-.002-.001-.006-.003-.018-.01a7.643 7.643 0 01-.31-.17 22.075 22.075 0 01-3.434-2.414C2.045 10.731 0 8.35 0 5.5 0 2.836 2.086 1 4.25 1 5.797 1 7.153 1.802 8 3.02 8.847 1.802 10.203 1 11.75 1 13.914 1 16 2.836 16 5.5c0 2.85-2.045 5.231-3.885 6.818a22.08 22.08 0 01-3.744 2.584l-.018.01-.006.003h-.002L8 14.25z"/></svg>Support development</a>
                 <a href="https://saneapps.com">SaneApps</a>
             </div>
-            <p id="pricing-note" style="color: var(--text-secondary); font-size: 0.8125rem; font-style: italic; opacity: 1; margin-bottom: 12px;">Download starts your 14-day trial. No credit card required. Buy once after the trial.</p>
             <p class="footer-copy">Made with care by Mr. Sane &middot; &copy; 2026 SaneHosts &middot; Requires macOS 14.0 (Sonoma) or later</p>
             <p class="footer-philosophy" style="font-style: italic; color: var(--text-muted); margin-top: 16px;">"For God has not given us a spirit of fear, but of power, love, and a sound mind." -- 2 Timothy 1:7</p>
             <p class="footer-philosophy">"Built for a Sound Mind" &middot; <a href="https://saneapps.com" style="color: var(--text-muted);">saneapps.com</a></p>
@@ -2246,15 +1960,6 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
             });
         });
 
-        function copyToClipboard(el) {
-            navigator.clipboard.writeText(el.textContent);
-            if (el.closest('.crypto-item')) {
-                trackCta('crypto_copy', { asset: el.getAttribute('data-asset') || 'UNKNOWN' });
-            }
-            const orig = el.textContent;
-            el.textContent = 'Copied!';
-            setTimeout(() => el.textContent = orig, 1500);
-        }
     </script>
     <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c341056cf4e445beacc4857f54caf8a3"}'></script><!-- End Cloudflare Web Analytics -->
     <script>
@@ -2283,7 +1988,7 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
 <!-- conversion pass 12 Dec 2026: sticky call to action (see SaneProcess outputs/conversion-pass-20261212) -->
 <div class="sane-sticky-cta" id="sane-sticky-cta" role="region" aria-label="Get SaneHosts" aria-hidden="true">
   <div class="sane-sticky-cta__text"><strong>SaneHosts</strong> <span>Free for 14 days, then $14.99 once. No subscription.</span></div>
-  <div class="sane-sticky-cta__actions"><a class="sane-sticky-cta__alt" href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip">Free trial</a><a class="sane-sticky-cta__btn" href="https://go.saneapps.com/buy/sanehosts?ref=website-sticky">Buy · $14.99</a></div>
+  <div class="sane-sticky-cta__actions"><a class="sane-sticky-cta__alt" href="/download">Free trial</a><a class="sane-sticky-cta__btn" href="https://go.saneapps.com/buy/sanehosts?ref=website-sticky">Buy · $14.99</a></div>
 </div>
 <style>
 .sane-sticky-cta{position:fixed;left:50%;bottom:16px;transform:translate(-50%,140%);z-index:9000;display:flex;align-items:center;gap:16px;max-width:min(860px,calc(100% - 24px));width:max-content;padding:10px 12px 10px 18px;border-radius:14px;background:rgba(20,22,30,.92);color:#f4f5f8;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:500 14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;transition:transform .35s ease,opacity .35s ease;opacity:0}
@@ -2300,13 +2005,15 @@ a[data-cta="cross_sell_saneapps_hub"],.hero a[href*="ref=website-hero"]:not(.btn
 </style>
 <script>
 (function(){var b=document.getElementById("sane-sticky-cta");if(!b)return;var f=document.querySelector("footer");
+var pricing = document.getElementById("pricing");
 var blockers = Array.from(document.querySelectorAll('main video, .dave-film, #feed-film, .demo-link, main button, main summary, main input, main select, main a[href], .brew-install'));
 function u() {
   var h = window.innerHeight, box = b.getBoundingClientRect();
-  var show = window.scrollY > h * .9 && h > 420 && !(f && f.getBoundingClientRect().top < h);
+  var show = pricing.getBoundingClientRect().bottom < 0 && h > 420 && !(f && f.getBoundingClientRect().top < h);
   if (show) {
     var top = h - box.height - (parseFloat(getComputedStyle(b).bottom) || 0);
     show = !blockers.some(function(el) {
+      if (el.checkVisibility && !el.checkVisibility()) return false;
       var r = el.getBoundingClientRect();
       return r.width && r.bottom > top - 4 && r.top < h && r.right > box.left && r.left < box.right;
     });
@@ -2315,7 +2022,7 @@ function u() {
   b.setAttribute('aria-hidden', String(!show));
   b.querySelectorAll('a').forEach(function(a){a.tabIndex=show?0:-1});
 }
-window.addEventListener("scroll",u,{passive:true});window.addEventListener("resize",u);u();})();
+document.addEventListener("toggle",u,true);window.addEventListener("scroll",u,{passive:true});window.addEventListener("resize",u);u();})();
 </script>
     <script>
         document.querySelectorAll('.brew-install button').forEach(button => {
