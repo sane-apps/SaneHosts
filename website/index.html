@@ -1386,13 +1386,13 @@
         .hero-watch-video .watch-after { margin: 12px 0 0; font-size: 14.5px; color: var(--text-primary); text-align: center; }
         .hero-watch-grid .hero-pricing-grid { margin: 0 auto; }
         @media (max-width: 940px) { .hero-watch-grid { grid-template-columns: 1fr; } }
-        #dave {
+        #allowlist {
             padding: 40px 0;
             overflow-x: clip;
             background: var(--accent-subtle);
             border-block: 1px solid var(--border);
         }
-        #dave, #raw-capture-allow { scroll-margin-top: 110px; }
+        #allowlist, #raw-capture-allow { scroll-margin-top: 110px; }
         #raw-capture-allow {
             display: grid;
             grid-template-columns: 2fr minmax(0, 3fr);
@@ -1400,11 +1400,11 @@
             gap: clamp(24px, 4vw, 56px);
             color: var(--text-secondary);
         }
-        #dave .block-video-wrap { margin: 0; min-width: 0; }
+        #allowlist .block-video-wrap { margin: 0; min-width: 0; }
         .dave-kicker { font-size: .875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
         #dave-title { margin: 10px 0 16px; font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.12; color: var(--text-primary); text-wrap: balance; }
-        #dave a { color: var(--text-primary); text-underline-offset: 4px; text-decoration-color: var(--accent); }
-        #dave a:hover { color: var(--accent); }
+        #allowlist a { color: var(--text-primary); text-underline-offset: 4px; text-decoration-color: var(--accent); }
+        #allowlist a:hover { color: var(--accent); }
         .allow-guide { display: inline-block; margin-top: 16px; font-weight: 700; }
         @media (max-width: 820px) {
             #raw-capture-allow { grid-template-columns: minmax(0, 1fr); max-width: 640px; text-align: center; }
@@ -1452,6 +1452,40 @@
             }
         }
     </style>
+<style>
+.dave-film{position:relative;isolation:isolate;width:100%;max-width:860px;aspect-ratio:16/9;margin:24px auto;border-radius:18px;overflow:hidden;background:#071329;box-shadow:0 14px 44px #02061659;scroll-margin-top:96px}
+.dave-film video,.dave-film button.film-cover{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;display:block;border:0;border-radius:inherit;margin:0;padding:0}
+.dave-film button.film-cover{background:linear-gradient(transparent 42%,#020920b8 88%,#020920e6);color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font:inherit}
+.dave-film button.film-cover[hidden]{display:none}
+.dave-film button:focus-visible{outline:4px solid #54efff;outline-offset:-6px}
+.film-cover svg{width:clamp(54px,7vw,76px);height:auto;filter:drop-shadow(0 3px 12px #0008)}
+.film-cover:hover svg{color:#74f6f3}
+.film-cover strong{position:absolute;bottom:6%;left:0;width:100%;text-align:center;color:white;font-size:clamp(17px,2vw,24px);line-height:1.25;text-shadow:0 1px 6px #000}
+.film-cover small{display:block;margin-top:4px;font:600 14px/1.3 system-ui;color:#9af7fa}
+@media(max-width:600px) and (orientation:portrait){.dave-film{aspect-ratio:9/16;max-width:min(375px,43svh)}}
+</style>
+<style>
+.film-lead{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr);gap:clamp(20px,4vw,56px);align-items:center;margin:0 auto 34px;max-width:1220px}
+.hero .film-lead h1{font-size:clamp(36px,4vw,58px);line-height:1.06;letter-spacing:-.035em}
+.hero .film-lead .subtitle,.hero .film-lead .lead{font-size:18px;line-height:1.5;margin:16px auto}
+.film-lead .dave-film{margin:0 auto}
+.film-lead .film-tag{font:700 13px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#72e9ff;margin:0 0 12px}
+@media(max-width:900px){.film-lead{grid-template-columns:minmax(0,1fr);max-width:680px;gap:20px}.hero .film-lead .subtitle,.hero .film-lead .lead{font-size:17px;line-height:1.45}}
+</style>
+<style>
+.film-lead[id]{scroll-margin-top:104px}
+@media(max-width:600px) and (orientation:portrait){
+ .dave-film button.film-cover{align-items:flex-start;gap:12px;padding:16px 4px;background:linear-gradient(#030b22ec,transparent 25%)}
+ .dave-film .film-cover svg{width:46px;flex-shrink:0}
+ .dave-film .film-cover strong{position:static;width:auto;text-align:left;align-self:flex-start;font-size:clamp(14px,4.4vw,18px);padding-top:2px}
+ .dave-film .film-cover small{font-size:13px}
+ .hero .film-lead .subtitle,.hero .film-lead .lead,.hero.film-lead .lead{font-size:16px;line-height:1.42;margin:12px auto}
+ .film-lead .film-tag{margin:0 0 6px}
+ .hero .film-lead h1,.hero.film-lead h1{font-size:clamp(30px,9vw,38px)}
+ .film-lead .story-demo{margin-top:6px}
+}
+</style>
+<style>@media(max-width:360px){#sane-sticky-cta .sane-sticky-cta__text{display:none}#sane-sticky-cta .sane-sticky-cta__actions{justify-content:space-around;width:100%;font-size:14px}}</style>
 </head>
 <body>
     <div class="gradient-bg"></div>
@@ -1508,28 +1542,57 @@
     <main>
     <section class="hero">
         <div class="container">
-            <h1 class="animate-in delay-2">Block ads and trackers <em>across your Mac</em></h1>
-            <p class="subtitle animate-in delay-3">Pick a protection level and approve it in macOS. SaneHosts blocks domains in browsers and apps alike. If a site breaks, add it to Allowed Sites.</p>
-            <div class="trust-signals animate-in delay-4" style="display: flex; gap: 6px 20px; justify-content: center; font-size: 1rem; color: var(--text-secondary); margin-bottom: 16px; flex-wrap: wrap;">
-                <span>860+ Downloads/Month</span>
-                <span>Listed in StevenBlack/hosts</span>
-                <a href="privacy.html" style="color: inherit; text-decoration: none;">Privacy by Design</a>
-                <span>No subscription</span>
-            </div>
+            <div class="film-lead" id="dave"><div><p class="film-tag">Dave vs. The Pop-up Swarm</p><h1 class="animate-in delay-2">Block ads and trackers <em>across your Mac</em></h1>
+            <p class="subtitle animate-in delay-3">Dave visited a recipe. Forty things visited Dave. SaneHosts blocks ads and trackers across your Mac.</p>
+
             <div class="animate-in delay-4" style="margin: 12px auto 14px; text-align: center;">
                 <a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" class="pricing-cta pricing-cta-pro" style="display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 240px;" data-cta="download_trial">Start 14-Day Trial</a>
                 <p style="color: var(--text-muted); font-size: 0.92rem; margin: 12px 0 6px;">Every feature free for 14 days, no credit card. Then $14.99 once.</p>
                 <a href="https://go.saneapps.com/buy/sanehosts?ref=website-hero" style="color: var(--accent); font-weight: 700; text-decoration: none;" data-cta="buy_pro">Buy SaneHosts for $14.99</a>
             </div>
-            <!-- Hero: the pitch video front and center, pricing right beside it. -->
-            <div class="hero-watch-grid animate-in delay-4" id="watch" style="scroll-margin-top: 110px;">
-                <div class="hero-watch-video">
-                    <video controls preload="none" poster="demo/sanehosts-pitch-poster.jpg" playsinline width="1920" height="1080" aria-label="SaneHosts pitch video: ads and trackers in every app, then a real screen capture of the curated blocklist catalog, the five protection levels, and the one-time price">
-                        <source src="demo/sanehosts-pitch.mp4" type="video/mp4">
-                    </video>
-                    <p class="watch-after">The 1-minute demo &mdash; real app on screen, no mockups.</p>
-                </div>
-            <div id="pricing" style="scroll-margin-top: 120px;">
+            </div><div class="dave-film" id="watch">
+  <video controls playsinline preload="none" poster="/films/c2ae1202/16x9.jpg" aria-label="Dave vs. The Pop-up Swarm. Dave wants a soup recipe. See how he blocks distractions and keeps the recipe with SaneHosts.">
+    <source media="(max-width:600px) and (orientation:portrait)" src="/films/c2ae1202/9x16.mp4" type="video/mp4">
+    <source src="/films/c2ae1202/16x9.mp4" type="video/mp4">
+  </video>
+  <button hidden class="film-cover" type="button" aria-label="Play Dave vs. The Pop-up Swarm · 46 seconds">
+    <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#071329" fill-opacity=".85" stroke="currentColor" stroke-width="3"/><path fill="currentColor" d="M32 23L59 40L32 57Z"/></svg>
+    <strong>Does this seem familiar?<small>Watch · 46 sec</small></strong>
+  </button>
+</div>
+<script>
+(() => {
+  const frame = document.currentScript.previousElementSibling;
+  const video = frame.querySelector('video');
+  const cover = frame.querySelector('button');
+  const portrait = matchMedia(video.querySelector('source').media);
+  function reset() {
+    video.controls = false;
+    video.poster = '/films/c2ae1202/' + (portrait.matches ? '9x16' : '16x9') + '.jpg';
+    cover.hidden = false;
+  }
+  reset();
+  portrait.addEventListener('change', () => {
+    if (!cover.hidden) { video.load(); reset(); }
+  });
+  cover.addEventListener('click', async () => {
+    cover.hidden = true;
+    video.controls = true;
+    video.muted = false;
+    video.focus({preventScroll:true});
+    try { await video.play(); } catch { video.controls = true; }
+  });
+  video.addEventListener('ended', () => { video.load(); reset(); });
+})();
+</script></div>
+<div class="trust-signals animate-in delay-4" style="display: flex; gap: 6px 20px; justify-content: center; font-size: 1rem; color: var(--text-secondary); margin-bottom: 16px; flex-wrap: wrap;">
+                <span>860+ Downloads/Month</span>
+                <span>Listed in StevenBlack/hosts</span>
+                <a href="privacy.html" style="color: inherit; text-decoration: none;">Privacy by Design</a>
+                <span>No subscription</span>
+            </div>
+<div style="margin:32px auto">
+<div id="pricing" style="scroll-margin-top: 120px;">
                 <div class="hero-pricing-grid" style="max-width: 520px; grid-template-columns: 1fr;">
                     <div class="pricing-card featured">
                         <p class="pricing-label">One-Time Purchase</p>
@@ -1581,7 +1644,7 @@
         </div>
     </section>
 
-    <section id="dave" aria-labelledby="dave-title">
+    <section id="allowlist" aria-labelledby="dave-title">
         <div class="container" id="raw-capture-allow">
             <div>
                 <p class="dave-kicker">Dave vs. the Pop-up Swarm</p>
@@ -1620,17 +1683,17 @@
             <p style="margin: 18px 0 0; font-size: 14.5px; color: var(--text-primary);">Sold? <a href="https://dist.sanehosts.com/updates/SaneHosts-1.1.28.zip" data-cta="download_trial_watch" style="color: var(--accent); text-decoration: none; font-weight: 700;">Start the 14-day trial</a> &mdash; no credit card required.</p>
         </div>
         <script type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "VideoObject",
-          "name": "SaneHosts demo — block ads and trackers across your Mac in one click",
-          "description": "SaneHosts makes your Mac's hosts file usable: 30 curated blocklists, five one-click protection levels, system-wide protection in every app. Everything stays local. Real capture, no mockups.",
-          "thumbnailUrl": "https://sanehosts.com/demo/sanehosts-pitch-poster.jpg",
-          "contentUrl": "https://sanehosts.com/demo/sanehosts-pitch.mp4",
-          "uploadDate": "2026-07-17",
-          "duration": "PT1M4S"
-        }
-        </script>
+{
+  "@context": "https://schema.org",
+  "@type": "VideoObject",
+  "name": "Dave vs. The Pop-up Swarm | SaneHosts",
+  "description": "Dave wants a soup recipe. See how he blocks distractions and keeps the recipe with SaneHosts.",
+  "thumbnailUrl": "https://sanehosts.com/films/c2ae1202/16x9.jpg",
+  "contentUrl": "https://sanehosts.com/films/c2ae1202/16x9.mp4",
+  "uploadDate": "2026-12-12",
+  "duration": "PT46S"
+}
+</script>
     </section>
 
     <section class="protection-levels" id="protection">
