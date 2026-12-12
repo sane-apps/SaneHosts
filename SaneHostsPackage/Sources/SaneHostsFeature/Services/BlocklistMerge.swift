@@ -30,21 +30,38 @@ public enum BlocklistMerge {
     }
 
     /// Builds the new entry list for a profile whose lists were downloaded
-    /// again. Entries the user turned off stay off, and redirects the user
-    /// added by hand are kept even when no list contains them. Entries that
-    /// came from a list file carry a line number; hand-added ones do not, so
-    /// leftovers from older imports (list headers, commented examples) drop out.
+    /// again. Entries the user turned off stay off, and every entry the user
+    /// added by hand is kept even when no list contains it, whether it blocks
+    /// a host or redirects it somewhere else.
+    ///
+    /// Entries saved before `HostEntry.isUserAdded` existed carry no flag, so
+    /// one rule recovers it: a blocking entry with no line number whose
+    /// hostnames are all absent from the fresh lists is treated as hand-added
+    /// and marked. That keeps a leftover from an older import (a list header or
+    /// a commented example) on such a profile, which is the cheaper mistake:
+    /// losing a block the user typed is worse than carrying one stale line.
+    /// Leftovers the fresh lists still name are deduplicated as before.
     public static func refreshed(previous: [HostEntry], fresh: [HostEntry], limit: Int = maxEntries) -> [HostEntry] {
+        let freshHostnames = Set(fresh.flatMap { $0.hostnames.map { $0.lowercased() } })
         var disabledKeys = Set<String>()
         var customEntries: [HostEntry] = []
         for entry in previous {
             if !entry.isEnabled {
                 disabledKeys.insert(key(for: entry))
             }
-            if entry.lineNumber == nil,
-               !HostAllowlist.blockingAddresses.contains(entry.ipAddress),
-               !entry.isSystemEntry {
+            guard !entry.isSystemEntry else { continue }
+            if entry.isUserAdded {
                 customEntries.append(entry)
+                continue
+            }
+            guard entry.lineNumber == nil else { continue }
+
+            if !HostAllowlist.blockingAddresses.contains(entry.ipAddress) {
+                customEntries.append(entry)
+            } else if !entry.hostnames.allSatisfy({ freshHostnames.contains($0.lowercased()) }) {
+                var recovered = entry
+                recovered.isUserAdded = true
+                customEntries.append(recovered)
             }
         }
 

@@ -5,6 +5,14 @@ All notable changes to SaneHosts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Fixes a list update deleting blocks you added by hand. **Update Now** and the
+  weekly update keep every entry you typed or duplicated, `0.0.0.0`,
+  `127.0.0.1` and `::1` blocks included. Entries saved before this release
+  carry no mark, so a blocking entry with no line number that none of your
+  lists name any more is kept as yours. Thanks to KwalitAI for the report.
+
 ## [1.1.28] - 2026-11-18
 
 License checks are more reliable. A problem on the license server can no

@@ -196,7 +196,8 @@ struct AddEntrySheet: View {
         let entry = HostEntry(
             ipAddress: ipAddress,
             hostnames: hostname.split(separator: " ").map(String.init),
-            comment: sanitizedComment.isEmpty ? nil : sanitizedComment
+            comment: sanitizedComment.isEmpty ? nil : sanitizedComment,
+            isUserAdded: true
         )
 
         Task {

@@ -603,7 +603,8 @@ struct ProfileDetailView: View {
             hostnames: entry.hostnames,
             comment: entry.comment,
             isEnabled: entry.isEnabled,
-            lineNumber: nil
+            lineNumber: nil,
+            isUserAdded: true
         )
         Task {
             try? await store.addEntry(newEntry, to: profile)
