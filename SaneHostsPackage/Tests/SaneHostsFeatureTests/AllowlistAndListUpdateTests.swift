@@ -149,13 +149,74 @@ struct BlocklistUpdateTests {
         let merged = BlocklistMerge.refreshed(previous: previous, fresh: fresh)
         let byHost = Dictionary(uniqueKeysWithValues: merged.map { ($0.hostnames[0], $0) })
 
-        #expect(merged.count == 3)
-        #expect(byHost["old.example.com"] == nil)
+        // `old.example.com` blocks a host, has no line number and no list names
+        // it any more, so the upgrade rule reads it as hand-added and keeps it.
+        // It used to be dropped, which deleted blocks people typed themselves.
+        #expect(merged.count == 4)
+        #expect(byHost["old.example.com"]?.isUserAdded == true)
         #expect(byHost["keep-off.example.com"]?.isEnabled == false)
         #expect(byHost["new.example.com"]?.isEnabled == true)
         #expect(byHost["nas.home"]?.ipAddress == "10.0.0.2")
         #expect(byHost["ip6-allnodes"] == nil)
         #expect(byHost["s"] == nil)
+    }
+
+    @Test("Refresh keeps a block the user added by hand")
+    func refreshKeepsHandAddedBlock() {
+        let previous = [
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["mine.example.com"], comment: "mine", isUserAdded: true),
+            HostEntry(ipAddress: "::1", hostnames: ["off.example.com"], isEnabled: false, isUserAdded: true),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["dropped.example.com"], lineNumber: 9)
+        ]
+        let fresh = [HostEntry(ipAddress: "0.0.0.0", hostnames: ["listed.example.com"], lineNumber: 1)]
+
+        let merged = BlocklistMerge.refreshed(previous: previous, fresh: fresh)
+        let byHost = Dictionary(uniqueKeysWithValues: merged.map { ($0.hostnames[0], $0) })
+
+        #expect(merged.count == 3)
+        #expect(byHost["mine.example.com"]?.comment == "mine")
+        #expect(byHost["mine.example.com"]?.isUserAdded == true)
+        #expect(byHost["off.example.com"]?.ipAddress == "::1")
+        #expect(byHost["off.example.com"]?.isEnabled == false)
+        #expect(byHost["listed.example.com"]?.isUserAdded == false)
+        #expect(byHost["dropped.example.com"] == nil)
+    }
+
+    @Test("Saved entries with no flag keep unlisted blocks and dedupe listed leftovers")
+    func refreshRecoversUserAddedFlag() {
+        let previous = [
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["hand.example.com"]),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["leftover.example.com"], comment: "from an old import")
+        ]
+        let fresh = [
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["leftover.example.com"], lineNumber: 1),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["new.example.com"], lineNumber: 2)
+        ]
+
+        let merged = BlocklistMerge.refreshed(previous: previous, fresh: fresh)
+        let byHost = Dictionary(uniqueKeysWithValues: merged.map { ($0.hostnames[0], $0) })
+
+        #expect(merged.count == 3)
+        #expect(byHost["hand.example.com"]?.isUserAdded == true)
+        #expect(byHost["leftover.example.com"]?.isUserAdded == false)
+        #expect(byHost["leftover.example.com"]?.comment == nil)
+        #expect(byHost["new.example.com"] != nil)
+    }
+
+    @Test("Entries saved before the hand-added flag still decode")
+    func legacyEntryDecodes() throws {
+        let json = """
+        {"id":"\(UUID().uuidString)","ipAddress":"0.0.0.0","hostnames":["foo.example.com"],"isEnabled":true}
+        """
+        let entry = try JSONDecoder().decode(HostEntry.self, from: Data(json.utf8))
+        #expect(entry.isUserAdded == false)
+        #expect(entry.lineNumber == nil)
+        #expect(entry.comment == nil)
+
+        let encoded = try JSONEncoder().encode(
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["bar.example.com"], isUserAdded: true)
+        )
+        #expect(try JSONDecoder().decode(HostEntry.self, from: encoded).isUserAdded)
     }
 
     @Test("Signature ignores entry IDs and order")

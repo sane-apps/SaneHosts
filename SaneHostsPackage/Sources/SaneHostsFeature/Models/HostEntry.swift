@@ -73,13 +73,20 @@ public struct HostEntry: Identifiable, Codable, Equatable, Hashable, Sendable {
     /// Original line number in the hosts file (for preserving order)
     public var lineNumber: Int?
 
+    /// The user typed or duplicated this entry in the app, so a list update
+    /// keeps it even when no downloaded list names the host. Entries saved
+    /// before this flag existed decode as `false`; `BlocklistMerge.refreshed`
+    /// recovers the flag for them.
+    public var isUserAdded: Bool
+
     public init(
         id: UUID = UUID(),
         ipAddress: String,
         hostnames: [String],
         comment: String? = nil,
         isEnabled: Bool = true,
-        lineNumber: Int? = nil
+        lineNumber: Int? = nil,
+        isUserAdded: Bool = false
     ) {
         self.id = id
         self.ipAddress = ipAddress
@@ -87,6 +94,18 @@ public struct HostEntry: Identifiable, Codable, Equatable, Hashable, Sendable {
         self.comment = comment
         self.isEnabled = isEnabled
         self.lineNumber = lineNumber
+        self.isUserAdded = isUserAdded
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        ipAddress = try container.decode(String.self, forKey: .ipAddress)
+        hostnames = try container.decode([String].self, forKey: .hostnames)
+        comment = try container.decodeIfPresent(String.self, forKey: .comment)
+        isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
+        lineNumber = try container.decodeIfPresent(Int.self, forKey: .lineNumber)
+        isUserAdded = try container.decodeIfPresent(Bool.self, forKey: .isUserAdded) ?? false
     }
 
     /// The primary hostname (first in the list)
