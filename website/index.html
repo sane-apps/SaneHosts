@@ -1386,6 +1386,29 @@
         .hero-watch-video .watch-after { margin: 12px 0 0; font-size: 14.5px; color: var(--text-primary); text-align: center; }
         .hero-watch-grid .hero-pricing-grid { margin: 0 auto; }
         @media (max-width: 940px) { .hero-watch-grid { grid-template-columns: 1fr; } }
+        #dave {
+            padding: 40px 0;
+            overflow-x: clip;
+            background: var(--accent-subtle);
+            border-block: 1px solid var(--border);
+        }
+        #dave, #raw-capture-allow { scroll-margin-top: 110px; }
+        #raw-capture-allow {
+            display: grid;
+            grid-template-columns: 2fr minmax(0, 3fr);
+            align-items: center;
+            gap: clamp(24px, 4vw, 56px);
+            color: var(--text-secondary);
+        }
+        #dave .block-video-wrap { margin: 0; min-width: 0; }
+        .dave-kicker { font-size: .875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+        #dave-title { margin: 10px 0 16px; font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.12; color: var(--text-primary); text-wrap: balance; }
+        #dave a { color: var(--text-primary); text-underline-offset: 4px; text-decoration-color: var(--accent); }
+        #dave a:hover { color: var(--accent); }
+        .allow-guide { display: inline-block; margin-top: 16px; font-weight: 700; }
+        @media (max-width: 820px) {
+            #raw-capture-allow { grid-template-columns: minmax(0, 1fr); max-width: 640px; text-align: center; }
+        }
         .block-video-caption {
             font-size: 14px;
             font-weight: 600;
@@ -1558,48 +1581,19 @@
         </div>
     </section>
 
-    <!-- dave-story: Dave universe brand bible v1 (outputs/marketing/dave-universe/BRAND_BIBLE.md) -->
-    <style>
-.dave-story{background:#EEF2F8;color:#0C0D22;padding:64px 20px;margin:48px 0 0;font-family:inherit}
-.dave-story *{box-sizing:border-box}
-.dave-story .dave-inner{max-width:1040px;margin:0 auto;text-align:center}
-.dave-story .dave-kicker{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1E2C59;background:#DCE5F0;border-radius:999px;padding:6px 14px;margin:0 0 12px}
-.dave-story h2{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.15;margin:0 0 32px;color:#0C0D22}
-.dave-story .dave-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;list-style:none;margin:0;padding:0}
-.dave-story .dave-panel{background:#F6F2E7;border:2px solid #1E2C59;border-radius:18px;padding:18px 16px 20px;display:flex;flex-direction:column;align-items:center}
-.dave-story .dave-art{height:230px;display:flex;align-items:flex-end;justify-content:center;gap:6px;margin-bottom:14px}
-.dave-story .dave-art img{max-height:230px;width:auto;height:auto}
-.dave-story .dave-art img.dave-cat{max-height:120px}
-.dave-story .dave-panel p{margin:0;font-size:1.02rem;line-height:1.45;color:#1E2C59}
-.dave-story .dave-num{font-weight:800;color:#FF7A66;margin-bottom:6px}
-.dave-story .dave-panel.dave-win{border-color:#FF7A66}
-@media (max-width:760px){.dave-story .dave-strip{grid-template-columns:1fr}.dave-story .dave-art{height:190px}.dave-story .dave-art img{max-height:190px}}
-</style>
-    <section class="dave-story" id="dave" aria-labelledby="dave-title">
-      <div class="dave-inner">
-        <p class="dave-kicker">Dave vs the Pop-up Swarm</p>
-        <h2 id="dave-title">Mr. Sane keeps a guest list.</h2>
-        <ol class="dave-strip">
-          <li class="dave-panel"><div class="dave-art"><img src="/images/dave/dave-keen.webp" alt="Dave, keen, thumbs up" loading="lazy" decoding="async"></div><div class="dave-num">1</div><p>Dave visited one recipe.</p></li>
-          <li class="dave-panel"><div class="dave-art"><img src="/images/dave/dave-hypno.webp" alt="Dave, swarmed by pop-ups" loading="lazy" decoding="async"></div><div class="dave-num">2</div><p>Forty uninvited guests showed up. None of them brought dessert.</p></li>
-          <li class="dave-panel dave-win"><div class="dave-art"><img src="/images/dave/dave-calm.webp" alt="Dave, calm" loading="lazy" decoding="async"><img src="/images/dave/mr-sane-paw.webp" alt="Mr. Sane the cat, monocle on, one paw raised" loading="lazy" decoding="async" class="dave-cat"></div><div class="dave-num">3</div><p>Mr. Sane checks the list. SaneHosts turns away the trackers. Dave gets his apple pie.</p></li>
-        </ol>
-        <p style="text-align:center;margin:24px 0 0"><a href="#raw-capture-allow" style="color:var(--accent);font-weight:700">Watch how to allow a site without disabling protection ↓</a></p>
-      </div>
-    </section>
-
-
-    <!-- Raw capture 2: Allowed Sites and list updates (muted autoplay; reduced-motion JS pauses it) -->
-    <section id="raw-capture-allow" style="padding: 56px 0 10px; overflow-x: clip;">
-        <div class="watch-wrap" style="max-width: 1200px; margin: 0 auto; padding: 0 24px; text-align: center;">
-            <p class="watch-kicker" style="font-size: 14px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px;">New in 1.1.27</p>
-            <h2 style="font-size: clamp(26px, 3vw, 38px); margin: 0 0 18px; color: var(--text-primary);">Unblock one site. Keep lists current.</h2>
-            <div class="block-video-wrap" style="margin: 0 auto; max-width: 900px;">
-                <video class="block-video" autoplay muted loop playsinline preload="none" width="900" height="702" poster="demo/sanehosts-allowlist-poster.jpg" aria-label="Screen recording: in SaneHosts, a blocked domain is right-clicked and set to Always Allow, the Essentials lists are updated with Update Now, and a pasted web address is added to Allowed Sites as a plain domain">
+    <section id="dave" aria-labelledby="dave-title">
+        <div class="container" id="raw-capture-allow">
+            <div>
+                <p class="dave-kicker">Dave vs. the Pop-up Swarm</p>
+                <h2 id="dave-title">Dave visited a recipe. Forty things visited Dave.</h2>
+                <p>SaneHosts blocks known ad and tracker domains across your Mac. If the recipe gets caught too, add the site to Allowed Sites and keep the rest of your blocklist active.</p>
+                <a class="allow-guide" href="how-to-allow-site-hosts-blocklist-mac.html">See how to unblock one site &rarr;</a>
+            </div>
+            <div class="block-video-wrap">
+                <video class="block-video" controls autoplay muted loop playsinline preload="none" width="900" height="702" poster="demo/sanehosts-allowlist-poster.jpg" aria-label="Screen recording: in SaneHosts, a blocked domain is right-clicked and set to Always Allow, the Essentials lists are updated with Update Now, and a pasted web address is added to Allowed Sites as a plain domain">
                     <source src="demo/sanehosts-allowlist-demo.mp4" type="video/mp4">
                 </video>
-                <p class="block-video-caption">Always Allow from any entry, one-click list updates, and Allowed Sites that cover subdomains.</p>
-                <p class="block-video-caption">Guides: <a href="how-to-allow-site-hosts-blocklist-mac.html">unblock one site</a> &middot; <a href="how-to-update-hosts-blocklists-mac.html">keep lists current</a> &middot; <a href="how-to-lock-hosts-file-touch-id-mac.html">lock it with Touch ID</a></p>
+                <p class="block-video-caption"><a href="how-to-update-hosts-blocklists-mac.html">Update blocklists</a> &middot; <a href="how-to-lock-hosts-file-touch-id-mac.html">Lock with Touch ID</a></p>
             </div>
         </div>
     </section>
