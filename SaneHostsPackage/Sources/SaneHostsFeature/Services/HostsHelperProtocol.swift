@@ -64,7 +64,7 @@ public enum HostsHelperConstants {
 
     public static let hostsFilePath = "/etc/hosts"
 
-    public static let version = "1.0.0"
+    public static let version = "1.0.1"
 
     /// LaunchDaemon plist filename (for SMAppService registration)
     public static let daemonPlistName = "com.mrsane.SaneHostsHelper.plist"

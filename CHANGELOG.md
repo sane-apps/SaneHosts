@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Security: the helper that writes `/etc/hosts` now has macOS check the
+  SaneHosts signature on the connection itself, for every request, instead of
+  looking the caller up by process ID. Helper version 1.0.1. Thanks to
+  @arhuman (KwalitAI) for the private report.
 - Fixes a list update deleting blocks you added by hand. **Update Now** and the
   weekly update keep every entry you typed or duplicated, `0.0.0.0`,
   `127.0.0.1` and `::1` blocks included. Entries saved before this release
