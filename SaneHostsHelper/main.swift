@@ -17,23 +17,23 @@ private let logger = Logger(subsystem: "com.mrsane.SaneHostsHelper", category: "
 // MARK: - XPC Listener Delegate
 
 class HelperDelegate: NSObject, NSXPCListenerDelegate {
-    /// Team identifier that must match the connecting app's code signature.
-    /// WARNING: This MUST match the DEVELOPMENT_TEAM in Helper.xcconfig.
-    private let requiredTeamID = "M78L6FXD48"
-    private let requiredBundleID = "com.mrsane.SaneHosts"
+    /// Code signing requirement every client must meet: Apple-issued certificate,
+    /// our team ID, and the main app's bundle ID.
+    /// WARNING: the team ID MUST match the DEVELOPMENT_TEAM in Helper.xcconfig.
+    static let clientRequirement =
+        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and identifier \"com.mrsane.SaneHosts\""
 
     func listener(_: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
-        // Validate the connection is from our main app via code signing
-        guard validateConnection(newConnection) else {
-            logger.error("Rejected connection: code signing validation failed")
-            return false
-        }
+        // Let the system check the caller's code signature against the connection itself
+        // (its audit token) on every message. A process ID can be reused by another
+        // process, so the helper no longer looks the caller up by PID.
+        newConnection.setCodeSigningRequirement(Self.clientRequirement)
 
         newConnection.exportedInterface = NSXPCInterface(with: HostsHelperProtocol.self)
         newConnection.exportedObject = HostsHelperService()
 
         newConnection.invalidationHandler = {
-            logger.info("Connection invalidated")
+            logger.info("Connection invalidated (closed, or the caller failed the code signing requirement)")
         }
 
         newConnection.interruptionHandler = {
@@ -41,40 +41,7 @@ class HelperDelegate: NSObject, NSXPCListenerDelegate {
         }
 
         newConnection.resume()
-        logger.info("Accepted new connection")
-        return true
-    }
-
-    /// Validate that the connecting process is signed by our team
-    private func validateConnection(_ connection: NSXPCConnection) -> Bool {
-        let pid = connection.processIdentifier
-
-        var code: SecCode?
-        let attrs = [kSecGuestAttributePid: pid] as CFDictionary
-        guard SecCodeCopyGuestWithAttributes(nil, attrs, [], &code) == errSecSuccess,
-              let secCode = code
-        else {
-            logger.error("Failed to get SecCode for PID \(pid)")
-            return false
-        }
-
-        // Verify the code signature matches our team ID and bundle ID
-        let requirement = "anchor apple generic and certificate leaf[subject.OU] = \"\(requiredTeamID)\" and identifier \"\(requiredBundleID)\""
-        var secRequirement: SecRequirement?
-        guard SecRequirementCreateWithString(requirement as CFString, [], &secRequirement) == errSecSuccess,
-              let req = secRequirement
-        else {
-            logger.error("Failed to create security requirement")
-            return false
-        }
-
-        let result = SecCodeCheckValidity(secCode, [], req)
-        if result != errSecSuccess {
-            logger.error("Code signing validation failed for PID \(pid): \(result)")
-            return false
-        }
-
-        logger.info("Code signing validated for PID \(pid)")
+        logger.info("Accepted new connection; code signing requirement enforced per message")
         return true
     }
 }
