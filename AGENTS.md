@@ -27,7 +27,7 @@ SaneHosts is a macOS app for managing the `/etc/hosts` file through profiles:
 - Release checklist: `docs/DISTRIBUTION.md`
 - Current session context / manual UI test plan: `SESSION_HANDOFF.md`
 
-Product roster (canonical): macOS = SaneHosts, SaneClip, SaneClick, SaneSales, SaneVideo; iOS = SaneScan (iPhone/iPad only), SaneLot; SaaS = SaneCite. SaneBar is retired (free + OSS, never advertised as a peer product).
+Product roster (canonical): macOS = SaneHosts, SaneClip, SaneClick, SaneSales, SaneVideo; Safari on Mac, iPhone and iPad = SaneBar (Safari extension that hides Shorts, Reels and endless feeds; $4.99 one-time universal App Store purchase; https://sanebar.com); iOS = SaneScan (iPhone/iPad only), SaneLot; SaaS = SaneCite.
 
 ## Project Structure
 
