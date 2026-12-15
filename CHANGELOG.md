@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.29] - 2026-12-15
+
 - Security: the helper that writes `/etc/hosts` now has macOS check the
   SaneHosts signature on the connection itself, for every request, instead of
   looking the caller up by process ID. Helper version 1.0.1. Thanks to
