@@ -316,6 +316,57 @@ struct BlocklistUpdateTests {
         #expect(saved.entries.map(\.hostnames) == [["kept.example.com"]])
     }
 
+    @Test("A toggle made during the download survives the update (#2258)")
+    @MainActor
+    func toggleDuringDownloadSurvives() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let systemHosts = root.appendingPathComponent("hosts")
+        try "127.0.0.1 localhost\n".write(to: systemHosts, atomically: true, encoding: .utf8)
+
+        let store = ProfileStore(storageRootURL: root, systemHostsURL: systemHosts)
+        let profile = try await store.createRemote(
+            name: "Gated",
+            url: GatedListProtocol.listURL,
+            entries: [
+                HostEntry(ipAddress: "0.0.0.0", hostnames: ["toggled.example.com"]),
+                HostEntry(ipAddress: "0.0.0.0", hostnames: ["other.example.com"])
+            ]
+        )
+        #expect(!profile.hasPartialEntries)
+
+        let gate = GatedListProtocol.Gate()
+        GatedListProtocol.gate = gate
+        defer { GatedListProtocol.gate = nil }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [GatedListProtocol.self]
+        let fetcher = RemoteSyncService(session: URLSession(configuration: configuration))
+
+        let update = Task { @MainActor in
+            try await BlocklistUpdater.update(profile, store: store, fetcher: fetcher)
+        }
+
+        // Wait until the download is in flight, then turn an entry off.
+        var waited = 0
+        while !gate.hasStarted {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 1
+            try #require(waited < 1000, "The list download never started")
+        }
+        let summary = try #require(store.profiles.first { $0.id == profile.id })
+        let target = try #require(summary.entries.first { $0.hostnames == ["toggled.example.com"] })
+        try await store.toggleEntry(target, in: summary)
+
+        gate.release(body: "0.0.0.0 toggled.example.com\n0.0.0.0 other.example.com\n0.0.0.0 new.example.com\n")
+        let result = try await update.value
+
+        #expect(result.didChange)
+        let saved = try await store.fullProfile(for: #require(store.profiles.first { $0.id == profile.id }))
+        #expect(Set(saved.entries.flatMap(\.hostnames)) == ["toggled.example.com", "other.example.com", "new.example.com"])
+        #expect(saved.entries.first { $0.hostnames == ["toggled.example.com"] }?.isEnabled == false)
+    }
+
     @Test("Weekly schedule is due after seven days or when never run")
     func weeklySchedule() {
         let now = Date()
@@ -330,5 +381,68 @@ struct BlocklistUpdateTests {
         #expect(BlocklistAutoUpdater.isEnabled(defaults))
         defaults.set(false, forKey: BlocklistAutoUpdater.enabledKey)
         #expect(!BlocklistAutoUpdater.isEnabled(defaults))
+    }
+}
+
+/// Holds a list download open until the test releases it, so the test can
+/// edit the profile while `BlocklistUpdater.update` is waiting on the network.
+final class GatedListProtocol: URLProtocol, @unchecked Sendable {
+    static let listURL = URL(string: "https://lists.sanehosts.test/gated.txt")!
+    nonisolated(unsafe) static var gate: Gate?
+
+    final class Gate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var started = false
+        private var pending: GatedListProtocol?
+        private var body: String?
+
+        var hasStarted: Bool {
+            lock.withLock { started }
+        }
+
+        func arrived(_ request: GatedListProtocol) {
+            let ready: String? = lock.withLock {
+                started = true
+                pending = request
+                return body
+            }
+            if let ready { request.finish(with: ready) }
+        }
+
+        func release(body: String) {
+            let waiting: GatedListProtocol? = lock.withLock {
+                self.body = body
+                defer { pending = nil }
+                return pending
+            }
+            waiting?.finish(with: body)
+        }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == listURL.host
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        Self.gate?.arrived(self)
+    }
+
+    override func stopLoading() {}
+
+    func finish(with body: String) {
+        let data = Data(body.utf8)
+        let response = HTTPURLResponse(
+            url: request.url ?? Self.listURL,
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Length": "\(data.count)"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

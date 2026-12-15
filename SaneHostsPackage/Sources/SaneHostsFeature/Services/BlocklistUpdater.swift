@@ -80,7 +80,13 @@ public enum BlocklistUpdater {
             }
         }
 
-        let current = try await store.fullProfile(for: profile)
+        // Read the profile again by id: the user may have toggled, added or
+        // removed entries while the lists downloaded, and `profile` is the
+        // copy taken before that (#2258).
+        guard let latest = store.profiles.first(where: { $0.id == profile.id }) else {
+            throw ProfileStoreError.profileNotFound
+        }
+        let current = try await store.fullProfile(for: latest)
         let refreshedEntries = BlocklistMerge.refreshed(previous: current.entries, fresh: fresh)
         let didChange = BlocklistMerge.signature(of: refreshedEntries) != BlocklistMerge.signature(of: current.entries)
 

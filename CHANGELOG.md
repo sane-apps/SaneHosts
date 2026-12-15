@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `127.0.0.1` and `::1` blocks included. Entries saved before this release
   carry no mark, so a blocking entry with no line number that none of your
   lists name any more is kept as yours. Thanks to KwalitAI for the report.
+- Fixes a list update undoing changes you made while it downloaded. An entry
+  you turned off, added or deleted during **Update Now** or the weekly update
+  now stays that way once the update saves.
 
 ## [1.1.28] - 2026-11-18
 
