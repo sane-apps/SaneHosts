@@ -1,21 +1,33 @@
-#!/usr/bin/swift
+#!/usr/bin/env swift
+// swiftlint:disable all
+
+// Generates the SaneHosts app icon set.
+//
+// Same artwork as before: the SF Symbol "network.badge.shield.half.filled" in the
+// SaneHosts blue on the navy gradient. Same convention as SaneClip and SaneBar:
+// opaque full-square PNGs with no alpha and no baked-in squircle, because macOS
+// applies its own squircle mask. The Setapp icon (squircle with transparent margin)
+// is made from the 1024 PNG by SaneProcess scripts/setapp_icon_tool.swift.
+//
+// Every size is drawn from vectors at its own pixel size (nothing is scaled up).
+// Small sizes use a heavier symbol weight and a slightly larger symbol so the
+// globe lines stay readable at 16 and 32 px.
+//
+// Run from anywhere: swift scripts/generate_icon.swift
 
 import AppKit
 import CoreGraphics
-import UniformTypeIdentifiers
+import Foundation
 
-// Brand colors
-let bgColorTop = NSColor(red: 0x1A / 255.0, green: 0x27 / 255.0, blue: 0x44 / 255.0, alpha: 1.0)
-let bgColorBottom = NSColor(red: 0x0D / 255.0, green: 0x15 / 255.0, blue: 0x25 / 255.0, alpha: 1.0)
-let iconColor = NSColor(red: 0x5F / 255.0, green: 0xA8 / 255.0, blue: 0xD3 / 255.0, alpha: 1.0)
-
-/// SF Symbol name
 let symbolName = "network.badge.shield.half.filled"
 
-/// Output directory
+// Brand colors (unchanged)
+let bgTop = CGColor(srgbRed: 0x1A / 255.0, green: 0x27 / 255.0, blue: 0x44 / 255.0, alpha: 1)
+let bgBottom = CGColor(srgbRed: 0x0D / 255.0, green: 0x15 / 255.0, blue: 0x25 / 255.0, alpha: 1)
+let iconColor = NSColor(srgbRed: 0x5F / 255.0, green: 0xA8 / 255.0, blue: 0xD3 / 255.0, alpha: 1)
+
 let outputDir = "SaneHosts/Assets.xcassets/AppIcon.appiconset"
 
-/// Required sizes: (filename, size in pixels)
 let sizes: [(String, Int)] = [
     ("icon_16x16.png", 16),
     ("icon_16x16@2x.png", 32),
@@ -29,111 +41,107 @@ let sizes: [(String, Int)] = [
     ("icon_512x512@2x.png", 1024)
 ]
 
-func createIcon(px: Int) -> Data? {
-    // Use NSBitmapImageRep directly to guarantee exact pixel dimensions
-    // (NSImage + lockFocus doubles pixels on Retina displays)
-    let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: px,
-        pixelsHigh: px,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    )!
-    rep.size = NSSize(width: px, height: px) // 1:1 point-to-pixel
-
-    NSGraphicsContext.saveGraphicsState()
-    let context = NSGraphicsContext(bitmapImageRep: rep)!
-    NSGraphicsContext.current = context
-
-    // Draw gradient background
-    let gradient = NSGradient(starting: bgColorTop, ending: bgColorBottom)!
-    let rect = NSRect(x: 0, y: 0, width: px, height: px)
-    gradient.draw(in: rect, angle: -45)
-
-    // Get SF Symbol
-    let config = NSImage.SymbolConfiguration(pointSize: CGFloat(px) * 0.55, weight: .regular)
-    if let symbolImage = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?.withSymbolConfiguration(config) {
-        // Create colored version using a temporary bitmap at 1x
-        let symSize = symbolImage.size
-        let colorRep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: Int(symSize.width),
-            pixelsHigh: Int(symSize.height),
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        )!
-        colorRep.size = symSize
-
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: colorRep)
-        iconColor.set()
-        let symRect = NSRect(origin: .zero, size: symSize)
-        symbolImage.draw(in: symRect)
-        symRect.fill(using: .sourceAtop)
-        NSGraphicsContext.restoreGraphicsState()
-
-        let coloredImage = NSImage(size: symSize)
-        coloredImage.addRepresentation(colorRep)
-
-        // Center the symbol in the icon
-        let x = (CGFloat(px) - symSize.width) / 2
-        let y = (CGFloat(px) - symSize.height) / 2
-
-        coloredImage.draw(in: NSRect(x: x, y: y, width: symSize.width, height: symSize.height),
-                          from: NSRect(origin: .zero, size: symSize),
-                          operation: .sourceOver,
-                          fraction: 1.0)
+/// Symbol weight per pixel size: thin strokes blur into mush below 128 px.
+func weight(for px: Int) -> NSFont.Weight {
+    switch px {
+    case ...16: .heavy
+    case ...32: .semibold
+    case ...64: .medium
+    default: .regular
     }
+}
 
+/// Share of the canvas the symbol's longest side fills (SaneClip art spans ~55% x 66%, old SaneHosts ~60%).
+func artShare(for px: Int) -> CGFloat {
+    switch px {
+    case ...16: 0.84
+    case ...32: 0.74
+    case ...64: 0.68
+    default: 0.62
+    }
+}
+
+/// Bounds of the symbol's non-transparent pixels, in the symbol's own point space.
+func inkBounds(of symbol: NSImage) -> CGRect {
+    let size = symbol.size
+    let k: CGFloat = 4
+    let pw = Int((size.width * k).rounded(.up)), ph = Int((size.height * k).rounded(.up))
+    let ctx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: pw * 4,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    symbol.draw(in: NSRect(x: 0, y: 0, width: CGFloat(pw), height: CGFloat(ph)))
     NSGraphicsContext.restoreGraphicsState()
+    let buf = ctx.data!.assumingMemoryBound(to: UInt8.self)
+    var minX = pw, minY = ph, maxX = -1, maxY = -1
+    for row in 0..<ph {
+        for col in 0..<pw where buf[(row * pw + col) * 4 + 3] > 8 {
+            minX = min(minX, col); maxX = max(maxX, col)
+            minY = min(minY, row); maxY = max(maxY, row)
+        }
+    }
+    // Row 0 of the buffer is the top of the image.
+    return CGRect(x: CGFloat(minX) / k, y: CGFloat(ph - 1 - maxY) / k,
+                  width: CGFloat(maxX - minX + 1) / k, height: CGFloat(maxY - minY + 1) / k)
+}
 
-    // Flatten onto opaque CGContext (no alpha in final PNG)
-    let cs = CGColorSpaceCreateDeviceRGB()
-    guard let opaqueCtx = CGContext(
-        data: nil, width: px, height: px,
-        bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+func createIcon(px: Int) -> Data? {
+    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+    guard let ctx = CGContext(
+        data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
     ) else { return nil }
+    ctx.interpolationQuality = .high
+    ctx.setShouldAntialias(true)
 
-    // Fill with background base color, then composite rendered icon on top
-    opaqueCtx.setFillColor(CGColor(red: 0x1A / 255.0, green: 0x27 / 255.0, blue: 0x44 / 255.0, alpha: 1.0))
-    opaqueCtx.fill(CGRect(x: 0, y: 0, width: px, height: px))
-    if let cgImg = rep.cgImage {
-        // NSBitmapImageRep is flipped (y=0 at top), CGContext is not (y=0 at bottom)
-        opaqueCtx.translateBy(x: 0, y: CGFloat(px))
-        opaqueCtx.scaleBy(x: 1, y: -1)
-        opaqueCtx.draw(cgImg, in: CGRect(x: 0, y: 0, width: px, height: px))
-    }
+    let s = CGFloat(px)
 
-    guard let finalImage = opaqueCtx.makeImage() else { return nil }
-    return NSBitmapImageRep(cgImage: finalImage).representation(using: .png, properties: [:])
+    // Background: diagonal navy gradient, top-left lighter (same as before).
+    let gradient = CGGradient(colorsSpace: cs, colors: [bgTop, bgBottom] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: s), end: CGPoint(x: s, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+
+    // Symbol, drawn as vectors at this exact pixel size.
+    let config = NSImage.SymbolConfiguration(pointSize: 200, weight: weight(for: px))
+        .applying(NSImage.SymbolConfiguration(paletteColors: [iconColor]))
+    guard let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+        .withSymbolConfiguration(config) else { return nil }
+
+    // Fit the visible ink (not the symbol's padded box) to the art share, centered.
+    let natural = symbol.size
+    let ink = inkBounds(of: symbol)
+    if ProcessInfo.processInfo.environment["ICON_DEBUG"] != nil { print("px \(px) natural \(natural) ink \(ink)") }
+    let scale = (s * artShare(for: px)) / max(ink.width, ink.height)
+    let w = natural.width * scale
+    let h = natural.height * scale
+    var x = (s - ink.width * scale) / 2 - ink.minX * scale
+    var y = (s - ink.height * scale) / 2 - ink.minY * scale
+    // Snap to whole pixels at small sizes so edges land on the pixel grid.
+    if px <= 64 { x = x.rounded(); y = y.rounded() }
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    symbol.draw(in: NSRect(x: x, y: y, width: w, height: h), from: .zero, operation: .sourceOver, fraction: 1)
+    NSGraphicsContext.restoreGraphicsState()
+
+    guard let image = ctx.makeImage() else { return nil }
+    let rep = NSBitmapImageRep(cgImage: image)
+    rep.size = NSSize(width: px, height: px)
+    return rep.representation(using: .png, properties: [:])
 }
 
-// Get script directory and construct output path
-let scriptPath = CommandLine.arguments[0]
-let projectDir = URL(fileURLWithPath: scriptPath).deletingLastPathComponent().deletingLastPathComponent().path
+let scriptURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+let projectDir = scriptURL.deletingLastPathComponent().deletingLastPathComponent().path
+let outDir = ProcessInfo.processInfo.environment["ICON_OUTPUT_DIR"] ?? "\(projectDir)/\(outputDir)"
 
-print("Generating app icons with SF Symbol: \(symbolName)")
-print("Project directory: \(projectDir)")
-
+print("Generating SaneHosts app icons (\(symbolName)) into \(outDir)")
 for (filename, size) in sizes {
-    let outputPath = "\(projectDir)/\(outputDir)/\(filename)"
-    if let pngData = createIcon(px: size) {
-        try! pngData.write(to: URL(fileURLWithPath: outputPath))
-        print("Created: \(outputPath) (\(size)x\(size) pixels)")
-    } else {
-        print("Failed: \(filename)")
+    let path = "\(outDir)/\(filename)"
+    guard let data = createIcon(px: size) else {
+        FileHandle.standardError.write(Data("Failed: \(filename)\n".utf8))
+        exit(1)
     }
+    try! data.write(to: URL(fileURLWithPath: path))
+    print("  \(filename) \(size)x\(size)")
 }
 
-print("\nDone! Generated \(sizes.count) icon files.")
+print("Done: \(sizes.count) files.")
