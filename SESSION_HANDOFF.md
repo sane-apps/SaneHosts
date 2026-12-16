@@ -15,6 +15,10 @@
 - Owner decides on the reply to the reporter (draft in the 11 Dec note) and on SECURITY.md, which offers GitHub private vulnerability reporting while it is switched off.
 
 
+## 2026-12-16 5:00 PM ET (claude, Air): owner picked icon B (cyan). Merged to main by fast-forward (0cac449). Branch A is not used.
+
+- Next: upload `Setapp/sanehosts-setapp-icon-1024.png` to the Setapp portal, and ship the new app icon in the next SaneHosts release (1.1.30 or later). Do not use branch `sanehosts-squircle-icon-20261216` (A).
+
 ## 2026-12-16 3:30 PM ET (claude, Mini): icon variant B on branch `sanehosts-squircle-icon-20261216-b` (from A, pushed, NOT merged). Nothing uploaded to Setapp.
 
 - What: same symbol and navy background as A, recoloured to SaneClip's bright cyan (#4DE6FF) with a SaneClip-style glow. At 16 to 64 px the globe layer uses SaneClip's mid cyan (#33B3D9) so the grid recedes and the bright shield reads; heavier weights were tested and made a spotted disc.
