@@ -15,6 +15,13 @@
 - Owner decides on the reply to the reporter (draft in the 11 Dec note) and on SECURITY.md, which offers GitHub private vulnerability reporting while it is switched off.
 
 
+## 2026-12-16 2:30 PM ET (claude, Mini): new app icon and Setapp icon on branch `sanehosts-squircle-icon-20261216` (84a2ded, pushed, NOT merged). Nothing uploaded to Setapp.
+
+- Why: the owner said the Setapp portal showed SaneHosts as a pixelated square next to SaneBar and SaneClip. The portal held a small full-bleed square that Setapp had enlarged. On the Mac the app was already masked to a squircle.
+- Change: `scripts/generate_icon.swift` now draws the same SF Symbol as vectors at each size (bolder at 16-64 px, artwork centered at 62% of the canvas), the AppIcon set is regenerated, and `Setapp/sanehosts-setapp-icon-1024.png` comes from SaneProcess `setapp_icon_tool.swift` (its validate check passes).
+- Proof: Debug build succeeded under the heavy lock; pre-push verify passed 162 tests. Comparison sheet and Finder screenshot: `~/SaneApps/outputs/sanehosts-icon-20261216/`.
+- Next: the owner looks at the comparison. If approved, merge the branch and upload the Setapp icon. Until then, do not upload SaneHosts to Setapp.
+
 ## 2026-12-15 9:15 AM ET (claude, sane-local): #2258 fix `9444c38` PUSHED to origin/main (`6656368..9444c38`). No release, nothing sent.
 
 - Mini clone: the other session's 14 Dec docs compaction (`README.md`, `SESSION_HANDOFF.md`, `docs/archive/`) was stashed, the clone fast-forwarded to `9444c38`, and the pre-push verify on the Mini passed 160 tests (receipt `b1a23bb0eead8bdffc920fc3bef46c85`, log `~/SaneApps/scratch/sh2258-push-20261215.log`). The stash was then popped and the compaction is committed together with this entry. A byte copy of those three files from before the stash is in `~/SaneApps/scratch/sh-mini-wc-20261215/`.
