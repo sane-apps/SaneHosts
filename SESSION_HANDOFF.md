@@ -15,6 +15,12 @@
 - Owner decides on the reply to the reporter (draft in the 11 Dec note) and on SECURITY.md, which offers GitHub private vulnerability reporting while it is switched off.
 
 
+## 2026-12-16 4:35 PM ET (claude, Mini): Setapp icon NOT uploaded. The portal has no icon-only field for SaneHosts.
+
+- Seen in Mini Brave at developer.setapp.com/applications: SaneHosts has no version yet. Its only actions are "Add first version" and "Manage policies", and the name and icon are not links. The old pixelated square is still shown. Proof: `~/SaneApps/outputs/sanehosts-icon-20261216/setapp-upload/` (`BEFORE-sanehosts-pixelated-square.png`, `06-click-name.png`).
+- Setapp takes the listing icon from the version archive: a 1024 PNG named `SaneHosts.png` next to `SaneHosts.app` (SaneProcess `setapp_upload.rb` checks for it). So the new icon reaches Setapp only with a first Setapp version of SaneHosts. That version needs a Setapp build, an archive and a Privacy Policy; the portal also warns that SaneHosts has no app policies. SaneHosts is not in SaneProcess `setapp_config.rb` yet.
+- `Setapp/sanehosts-setapp-icon-1024.png` (commit 0cac449, sha256 34933c0d…ad6e) passes `setapp_icon_tool.swift validate`: `ok visible_pixels=x=100...923,y=100...923 corner_curve=radius:185`. Use it as the archive's sibling `SaneHosts.png`.
+
 ## 2026-12-16 5:00 PM ET (claude, Air): owner picked icon B (cyan). Merged to main by fast-forward (0cac449). Branch A is not used.
 
 - Next: upload `Setapp/sanehosts-setapp-icon-1024.png` to the Setapp portal, and ship the new app icon in the next SaneHosts release (1.1.30 or later). Do not use branch `sanehosts-squircle-icon-20261216` (A).
