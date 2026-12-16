@@ -15,6 +15,12 @@
 - Owner decides on the reply to the reporter (draft in the 11 Dec note) and on SECURITY.md, which offers GitHub private vulnerability reporting while it is switched off.
 
 
+## 2026-12-16 3:30 PM ET (claude, Mini): icon variant B on branch `sanehosts-squircle-icon-20261216-b` (from A, pushed, NOT merged). Nothing uploaded to Setapp.
+
+- What: same symbol and navy background as A, recoloured to SaneClip's bright cyan (#4DE6FF) with a SaneClip-style glow. At 16 to 64 px the globe layer uses SaneClip's mid cyan (#33B3D9) so the grid recedes and the bright shield reads; heavier weights were tested and made a spotted disc.
+- Setapp icon regenerated from B with SaneProcess `setapp_icon_tool.swift`; validate: `ok visible_pixels=x=100...923,y=100...923 corner_curve=radius:185`.
+- Comparison sheet: `~/SaneApps/outputs/sanehosts-icon-20261216/sanehosts-icon-A-vs-B.png`. Owner picks A or B; merge only the chosen branch.
+
 ## 2026-12-16 2:30 PM ET (claude, Mini): new app icon and Setapp icon on branch `sanehosts-squircle-icon-20261216` (84a2ded, pushed, NOT merged). Nothing uploaded to Setapp.
 
 - Why: the owner said the Setapp portal showed SaneHosts as a pixelated square next to SaneBar and SaneClip. The portal held a small full-bleed square that Setapp had enlarged. On the Mac the app was already masked to a squircle.
