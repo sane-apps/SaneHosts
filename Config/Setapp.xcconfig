@@ -15,7 +15,7 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SETAPP
 // Shared.xcconfig's number. 1129 went to Setapp first (16 Dec 2026 draft);
 // 1130 carries the Setapp helper's own label. Keep this above every build
 // already uploaded to Setapp, and above Shared.xcconfig's number.
-CURRENT_PROJECT_VERSION = 1130
+CURRENT_PROJECT_VERSION = 1131
 
 // ==========================================
 // Signing

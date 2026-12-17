@@ -693,6 +693,8 @@ class MenuBarProfileStore: ObservableObject {
     }
 
     private func markFirstValueActionIfNeeded() -> Bool {
+        // Setapp builds send no usage events, so they keep no "already sent" marker either.
+        guard EventTracker.sendsUsageEvents else { return false }
         let key = "SaneApps.EventTracker.logged.sanehosts.first_value_action"
         guard !UserDefaults.standard.bool(forKey: key) else { return false }
         UserDefaults.standard.set(true, forKey: key)
