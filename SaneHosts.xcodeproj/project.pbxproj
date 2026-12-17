@@ -7,12 +7,22 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5E7A00000000000000000007 /* com.mrsane.SaneHostsHelper in Embed Helper */ = {isa = PBXBuildFile; fileRef = A100000100000000DEADBEEF /* com.mrsane.SaneHostsHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		5E7A00000000000000000012 /* SaneHostsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7A00000000000000000011 /* SaneHostsFeature */; };
+		5E7A00000000000000000015 /* Setapp in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7A00000000000000000014 /* Setapp */; };
 		8B90D1482DEDD44A00FBD189 /* SaneHostsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 8B90D1472DEDD44A00FBD189 /* SaneHostsFeature */; };
 		A100000A00000000DEADBEEF /* com.mrsane.SaneHostsHelper in Embed Helper */ = {isa = PBXBuildFile; fileRef = A100000100000000DEADBEEF /* com.mrsane.SaneHostsHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		SPARKLE0001000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = SPARKLE0002000000000001 /* Sparkle */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		5E7A0000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8BC265542DEDD3F400F279A4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A100000500000000DEADBEEF;
+			remoteInfo = SaneHostsHelper;
+		};
 		8BC265752DEDD3F500F279A4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8BC265542DEDD3F400F279A4 /* Project object */;
@@ -30,6 +40,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		5E7A00000000000000000006 /* Embed Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				5E7A00000000000000000007 /* com.mrsane.SaneHostsHelper in Embed Helper */,
+			);
+			name = "Embed Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A100000900000000DEADBEEF /* Embed Helper */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -44,18 +65,33 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5E7A00000000000000000002 /* SaneHosts.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SaneHosts.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8BC2655C2DEDD3F400F279A4 /* SaneHosts.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SaneHosts.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8BC265742DEDD3F500F279A4 /* SaneHosts.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SaneHosts.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100000100000000DEADBEEF /* com.mrsane.SaneHostsHelper */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = com.mrsane.SaneHostsHelper; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5E7A00000000000000000010 /* Exceptions for "SaneHosts" folder in "SaneHostsSetapp" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AppIcon.icns,
+				"Info-Setapp.plist",
+				Info.plist,
+				SaneHosts.xctestplan,
+				SaneHostsSetapp.entitlements,
+				SaneSparkleRow.swift,
+			);
+			target = 5E7A00000000000000000001 /* SaneHostsSetapp */;
+		};
 		8BD71C1E2DEE424400CEDD92 /* Exceptions for "Config" folder in "SaneHosts" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Debug.xcconfig,
 				Helper.xcconfig,
+				HelperSetapp.xcconfig,
 				Release.xcconfig,
+				Setapp.xcconfig,
 				Shared.xcconfig,
 				Tests.xcconfig,
 			);
@@ -73,7 +109,9 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AppIcon.icns,
+				"Info-Setapp.plist",
 				Info.plist,
+				SaneHostsSetapp.entitlements,
 			);
 			target = 8BC2655B2DEDD3F400F279A4 /* SaneHosts */;
 		};
@@ -92,6 +130,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				A100001100000000DEADBEEF /* Exceptions for "SaneHosts" folder in "SaneHosts" target */,
+				5E7A00000000000000000010 /* Exceptions for "SaneHosts" folder in "SaneHostsSetapp" target */,
 			);
 			path = SaneHosts;
 			sourceTree = "<group>";
@@ -114,6 +153,15 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		5E7A00000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E7A00000000000000000012 /* SaneHostsFeature in Frameworks */,
+				5E7A00000000000000000015 /* Setapp in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8BC265592DEDD3F400F279A4 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -163,6 +211,7 @@
 			isa = PBXGroup;
 			children = (
 				8BC2655C2DEDD3F400F279A4 /* SaneHosts.app */,
+				5E7A00000000000000000002 /* SaneHosts.app */,
 				A100000100000000DEADBEEF /* com.mrsane.SaneHostsHelper */,
 				8BC265742DEDD3F500F279A4 /* SaneHosts.xctest */,
 			);
@@ -172,6 +221,34 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		5E7A00000000000000000001 /* SaneHostsSetapp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E7A0000000000000000000C /* Build configuration list for PBXNativeTarget "SaneHostsSetapp" */;
+			buildPhases = (
+				5E7A00000000000000000003 /* Sources */,
+				5E7A00000000000000000004 /* Frameworks */,
+				5E7A00000000000000000005 /* Resources */,
+				5E7A00000000000000000006 /* Embed Helper */,
+				5E7A00000000000000000008 /* Copy LaunchDaemon Plist */,
+				5E7A00000000000000000009 /* Copy Setapp Public Key */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5E7A0000000000000000000A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				8BC2655E2DEDD3F400F279A4 /* SaneHosts */,
+			);
+			name = SaneHostsSetapp;
+			packageProductDependencies = (
+				5E7A00000000000000000011 /* SaneHostsFeature */,
+				5E7A00000000000000000014 /* Setapp */,
+			);
+			productName = SaneHosts;
+			productReference = 5E7A00000000000000000002 /* SaneHosts.app */;
+			productType = "com.apple.product-type.application";
+		};
 		8BC2655B2DEDD3F400F279A4 /* SaneHosts */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8BC2657E2DEDD3F500F279A4 /* Build configuration list for PBXNativeTarget "SaneHosts" */;
@@ -251,6 +328,9 @@
 				LastUpgradeCheck = 1630;
 				ORGANIZATIONNAME = "$(ORGANIZATION_NAME)";
 				TargetAttributes = {
+					5E7A00000000000000000001 = {
+						CreatedOnToolsVersion = 16.3;
+					};
 					8BC2655B2DEDD3F400F279A4 = {
 						CreatedOnToolsVersion = 16.3;
 					};
@@ -275,6 +355,7 @@
 			packageReferences = (
 				8B90D1492DEDD44A00FBD189 /* XCLocalSwiftPackageReference "SaneHostsPackage" */,
 				SPARKLE0003000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				5E7A00000000000000000013 /* XCRemoteSwiftPackageReference "Setapp-framework" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8BC2655D2DEDD3F400F279A4 /* Products */;
@@ -284,11 +365,19 @@
 				8BC2655B2DEDD3F400F279A4 /* SaneHosts */,
 				A100000500000000DEADBEEF /* SaneHostsHelper */,
 				8BC265732DEDD3F500F279A4 /* SaneHostsUITests */,
+				5E7A00000000000000000001 /* SaneHostsSetapp */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		5E7A00000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8BC2655A2DEDD3F400F279A4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -306,6 +395,46 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		5E7A00000000000000000008 /* Copy LaunchDaemon Plist */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/SaneHostsHelper/com.mrsane.SaneHostsHelper.plist",
+			);
+			name = "Copy LaunchDaemon Plist";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchDaemons/com.mrsane.SaneHostsHelper.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "mkdir -p \"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LaunchDaemons\"\ncp \"${SRCROOT}/SaneHostsHelper/com.mrsane.SaneHostsHelper.plist\" \"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LaunchDaemons/\"\n";
+		};
+		5E7A00000000000000000009 /* Copy Setapp Public Key */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Setapp/setappPublicKey.pem",
+			);
+			name = "Copy Setapp Public Key";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/setappPublicKey.pem",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "KEY_SOURCE=\"${SRCROOT}/Setapp/setappPublicKey.pem\"\nif [ ! -f \"${KEY_SOURCE}\" ]; then\n  echo \"error: Setapp build is missing ${KEY_SOURCE}\"\n  exit 1\nfi\nmkdir -p \"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\ncp \"${KEY_SOURCE}\" \"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/setappPublicKey.pem\"\n";
+		};
 		A100000E00000000DEADBEEF /* Copy LaunchDaemon Plist */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -329,6 +458,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		5E7A00000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8BC265582DEDD3F400F279A4 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -353,6 +489,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		5E7A0000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A100000500000000DEADBEEF /* SaneHostsHelper */;
+			targetProxy = 5E7A0000000000000000000B /* PBXContainerItemProxy */;
+		};
 		8BC265762DEDD3F500F279A4 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 8BC2655B2DEDD3F400F279A4 /* SaneHosts */;
@@ -366,6 +507,71 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		5E7A0000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Setapp.xcconfig;
+			buildSettings = {
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5E7A0000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Setapp.xcconfig;
+			buildSettings = {
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		5E7A0000000000000000000F /* Release-Setapp */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Setapp.xcconfig;
+			buildSettings = {
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-Setapp";
+		};
+		5E7A00000000000000000016 /* Release-Setapp */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-Setapp";
+		};
+		5E7A00000000000000000017 /* Release-Setapp */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Release.xcconfig;
+			buildSettings = {
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-Setapp";
+		};
+		5E7A00000000000000000018 /* Release-Setapp */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Tests.xcconfig;
+			buildSettings = {
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-Setapp";
+		};
+		5E7A00000000000000000019 /* Release-Setapp */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = HelperSetapp.xcconfig;
+			buildSettings = {
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-Setapp";
+		};
 		8BC2657C2DEDD3F500F279A4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -439,11 +645,22 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		5E7A0000000000000000000C /* Build configuration list for PBXNativeTarget "SaneHostsSetapp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E7A0000000000000000000D /* Debug */,
+				5E7A0000000000000000000E /* Release */,
+				5E7A0000000000000000000F /* Release-Setapp */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release-Setapp";
+		};
 		8BC265572DEDD3F400F279A4 /* Build configuration list for PBXProject "SaneHosts" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8BC2657C2DEDD3F500F279A4 /* Debug */,
 				8BC2657D2DEDD3F500F279A4 /* Release */,
+				5E7A00000000000000000016 /* Release-Setapp */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -453,6 +670,7 @@
 			buildConfigurations = (
 				8BC2657F2DEDD3F500F279A4 /* Debug */,
 				8BC265802DEDD3F500F279A4 /* Release */,
+				5E7A00000000000000000017 /* Release-Setapp */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -462,6 +680,7 @@
 			buildConfigurations = (
 				8BC265852DEDD3F500F279A4 /* Debug */,
 				8BC265862DEDD3F500F279A4 /* Release */,
+				5E7A00000000000000000018 /* Release-Setapp */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -471,6 +690,7 @@
 			buildConfigurations = (
 				A100000600000000DEADBEEF /* Debug */,
 				A100000700000000DEADBEEF /* Release */,
+				5E7A00000000000000000019 /* Release-Setapp */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -485,6 +705,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		5E7A00000000000000000013 /* XCRemoteSwiftPackageReference "Setapp-framework" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/MacPaw/Setapp-framework.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.0.1;
+			};
+		};
 		SPARKLE0003000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
@@ -496,6 +724,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		5E7A00000000000000000011 /* SaneHostsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B90D1492DEDD44A00FBD189 /* XCLocalSwiftPackageReference "SaneHostsPackage" */;
+			productName = SaneHostsFeature;
+		};
+		5E7A00000000000000000014 /* Setapp */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E7A00000000000000000013 /* XCRemoteSwiftPackageReference "Setapp-framework" */;
+			productName = Setapp;
+		};
 		8B90D1472DEDD44A00FBD189 /* SaneHostsFeature */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8B90D1492DEDD44A00FBD189 /* XCLocalSwiftPackageReference "SaneHostsPackage" */;

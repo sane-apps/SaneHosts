@@ -1,0 +1,33 @@
+// Setapp.xcconfig
+// Build settings for the SaneHostsSetapp app target (Setapp distribution).
+// The direct build keeps using Debug/Release.xcconfig and never sees these.
+
+#include "Shared.xcconfig"
+
+// ==========================================
+// Setapp identity (Setapp app 2200; Setapp never lets this change)
+// ==========================================
+PRODUCT_BUNDLE_IDENTIFIER = com.mrsane.SaneHosts-setapp
+INFOPLIST_FILE = SaneHosts/Info-Setapp.plist
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SETAPP
+
+// ==========================================
+// Signing
+// ==========================================
+// No keychain-access-groups entitlement, so no provisioning profile and no
+// extra Apple App ID are needed. setapp_package.rb signs with Developer ID.
+CODE_SIGN_ENTITLEMENTS = SaneHosts/SaneHostsSetapp.entitlements
+PROVISIONING_PROFILE_SPECIFIER =
+
+// ==========================================
+// Setapp requires a universal binary
+// ==========================================
+ARCHS = $(ARCHS_STANDARD)
+ONLY_ACTIVE_ARCH = NO
+
+// ==========================================
+// No Sparkle: Setapp delivers updates
+// ==========================================
+INFOPLIST_KEY_SUFeedURL =
+INFOPLIST_KEY_SUEnableAutomaticChecks =
+INFOPLIST_KEY_SUPublicEDKey =

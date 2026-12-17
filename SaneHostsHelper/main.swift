@@ -18,10 +18,12 @@ private let logger = Logger(subsystem: "com.mrsane.SaneHostsHelper", category: "
 
 class HelperDelegate: NSObject, NSXPCListenerDelegate {
     /// Code signing requirement every client must meet: Apple-issued certificate,
-    /// our team ID, and the main app's bundle ID.
+    /// our team ID, and one of the two SaneHosts app bundle IDs (direct download
+    /// or Setapp). Both builds register the same daemon label, so whichever helper
+    /// is installed must accept either app. Nothing else is loosened.
     /// WARNING: the team ID MUST match the DEVELOPMENT_TEAM in Helper.xcconfig.
     static let clientRequirement =
-        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and identifier \"com.mrsane.SaneHosts\""
+        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and (identifier \"com.mrsane.SaneHosts\" or identifier \"com.mrsane.SaneHosts-setapp\")"
 
     func listener(_: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
         // Let the system check the caller's code signature against the connection itself

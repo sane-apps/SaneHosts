@@ -1,5 +1,4 @@
 import Foundation
-@testable import SaneHostsFeature
 import Testing
 
 @MainActor
@@ -12,17 +11,30 @@ struct DirectSupportTests {
             .deletingLastPathComponent()
     }
 
+    /// The Donate copy is compiled into the direct app target only (the Setapp
+    /// build must not carry a GitHub Sponsors link), so this reads its source.
     @Test("Direct build supplies the Donate copy the About screen shows")
     func directBuildSuppliesDonateSupportCopy() throws {
-        SaneDirectSupportCopy.current = nil
-        SaneHostsDirectSupport.install()
+        let supportSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("SaneHosts/DirectDistributionSupport.swift"),
+            encoding: .utf8
+        )
+        #expect(supportSource.contains("SaneDirectSupportCopy.current = SaneDirectSupportCopy("))
+        #expect(supportSource.contains("aboutRowTitle: \"Donate\""))
+        #expect(supportSource.contains("buttonTitle: \"Donate\""))
+        #expect(supportSource.contains("buttonHelp: \"Donate on GitHub Sponsors\""))
+        #expect(supportSource.contains("accessibilityLabel: \"Donate\""))
+        #expect(supportSource.contains("URL(string: \"https://github.com/sponsors/MrSaneApps\")!"))
+    }
 
-        let copy = try #require(SaneDirectSupportCopy.current)
-        #expect(copy.aboutRowTitle == "Donate")
-        #expect(copy.buttonTitle == "Donate")
-        #expect(copy.buttonHelp == "Donate on GitHub Sponsors")
-        #expect(copy.accessibilityLabel == "Donate")
-        #expect(copy.destinationURL.absoluteString == "https://github.com/sponsors/MrSaneApps")
+    @Test("Shared package carries no GitHub Sponsors link, so the Setapp binary cannot inherit one")
+    func sharedPackageHasNoSponsorsLink() throws {
+        let sources = projectRoot.appendingPathComponent("SaneHostsPackage/Sources")
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        for case let file as URL in files where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            #expect(!text.contains("github.com/sponsors"), "\(file.lastPathComponent) must not carry the Sponsors link")
+        }
     }
 
     @Test("Direct launch installs the Donate copy before anything else")
@@ -32,9 +44,7 @@ struct DirectSupportTests {
             encoding: .utf8
         )
         let supportSource = try String(
-            contentsOf: projectRoot.appendingPathComponent(
-                "SaneHostsPackage/Sources/SaneHostsFeature/DirectDistributionSupport.swift"
-            ),
+            contentsOf: projectRoot.appendingPathComponent("SaneHosts/DirectDistributionSupport.swift"),
             encoding: .utf8
         )
         let afterLaunch = appSource.components(separatedBy: "func applicationDidFinishLaunching").dropFirst().first ?? ""

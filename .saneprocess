@@ -187,3 +187,32 @@ appstore:
 
 website: true
 website_domain: sanehosts.com
+
+# Setapp lane (Setapp app 2200). Owner approved preparing the first version as
+# a draft on 16 Dec 2026; it is not submitted. Kept disabled until the portal
+# assigns the first version id and the 16:10 app-in-use listing screenshots
+# exist under docs/images/setapp (SaneProcess setapp_config.rb aborts for an
+# enabled app with no version_id, and the upload validator checks screenshots).
+setapp:
+  enabled: false
+  app_id: "2200"
+  # version_id: set when the first draft version is saved in the portal
+  scheme: SaneHostsSetapp
+  configuration: Release-Setapp
+  bundle_id: com.mrsane.SaneHosts-setapp
+  public_key_path: Setapp/setappPublicKey.pem
+  release_notes_public: true
+  review_comments_private: true
+  require_manual_release_confirmation: true
+  listing:
+    privacy_policy_url: "https://sanehosts.com/privacy"
+    # sanehosts.com/support returns 404 (checked 16 Dec 2026); the portal lists hi@saneapps.com
+    support_url: "mailto:hi@saneapps.com"
+    screenshot_source: "owned-site app-in-use screenshots"
+    screenshot_asset_root: docs/images/setapp
+  restrictions:
+    no_sparkle: true
+    no_direct_checkout: true
+    no_license_keys: true
+    no_donation_ui: true
+    no_demo_or_trial_mode: true

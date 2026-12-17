@@ -1,0 +1,9 @@
+// HelperSetapp.xcconfig
+// The privileged helper as built for the Setapp app: same identity, same
+// caller check (it accepts both SaneHosts bundle IDs), universal binary.
+
+#include "Helper.xcconfig"
+
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SETAPP
+ARCHS = $(ARCHS_STANDARD)
+ONLY_ACTIVE_ARCH = NO

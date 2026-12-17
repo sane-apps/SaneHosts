@@ -5,9 +5,13 @@
     /// Direct-download support link. The shared library ships no title or
     /// destination of its own, so the direct build supplies them at launch.
     /// Without this the About screen loses its Donate row.
-    public enum SaneHostsDirectSupport {
+    ///
+    /// This lives in the app target, not the SaneHostsFeature package: the
+    /// package never sees the app's SETAPP flag, and the linker kept this
+    /// GitHub Sponsors link in the Setapp binary, which Setapp rejects.
+    enum SaneHostsDirectSupport {
         @MainActor
-        public static func install() {
+        static func install() {
             SaneDirectSupportCopy.current = SaneDirectSupportCopy(
                 buttonTitle: "Donate",
                 buttonHelp: "Donate on GitHub Sponsors",

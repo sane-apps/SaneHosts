@@ -1,5 +1,5 @@
 {
-  "originHash" : "869ff70709648574da408ef5018457cafc1ba569af3c3d9d71be3cc4e0c0891e",
+  "originHash" : "e0bec75185eeb25dc7b77cca557e7b722d7832aac03bbf2efdede6b8676c932c",
   "pins" : [
     {
       "identity" : "saneui",
@@ -7,6 +7,15 @@
       "location" : "https://github.com/sane-apps/SaneUI.git",
       "state" : {
         "revision" : "98f620a1d90c72cd13c9bb1c7c7b13a490d1953f"
+      }
+    },
+    {
+      "identity" : "setapp-framework",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/MacPaw/Setapp-framework.git",
+      "state" : {
+        "revision" : "b6946a01e7530d6f25e9e593de9d2216a3e3cf65",
+        "version" : "5.0.1"
       }
     },
     {

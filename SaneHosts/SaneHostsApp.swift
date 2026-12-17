@@ -2,8 +2,12 @@ import AppKit
 import os
 import SaneHostsFeature
 import ServiceManagement
-import Sparkle
 import SwiftUI
+#if SETAPP
+    import Setapp
+#else
+    import Sparkle
+#endif
 
 // MARK: - Notifications
 
@@ -168,35 +172,68 @@ private struct AppleScriptHostsWriteFallback: HostsPrivilegedWriteFallback {
 @main
 struct SaneHostsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    private let updaterController: SPUStandardUpdaterController?
-    private let updaterDelegate = SaneHostsUpdaterDelegate()
-    private let updateEligibility: SaneUpdateEligibility
+    #if !SETAPP
+        private let updaterController: SPUStandardUpdaterController?
+        private let updaterDelegate = SaneHostsUpdaterDelegate()
+        private let updateEligibility: SaneUpdateEligibility
+    #endif
     @AppStorage("hideDockIcon") private var hideDockIcon = !SaneBackgroundAppDefaults.showDockIcon
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @AppStorage("hasSeenWelcomeGate") private var hasSeenWelcomeGate = false
     @StateObject private var menuBarStore = MenuBarProfileStore()
     @State private var customerUIWelcomeGatePresented = SaneHostsRuntimeEnvironment.shouldPresentFixtureWelcome
-    @State private var licenseService = LicenseService(
-        appName: "SaneHosts",
-        checkoutURL: LicenseService.directCheckoutURL(appSlug: "sanehosts"),
-        keychain: SaneHostsLicenseKeychain.makeService(),
-        proTrial: .init(storageKeyPrefix: "sanehosts.pro_trial")
-    )
+    #if SETAPP
+        /// Setapp manages access and updates. The Setapp build has no
+        /// keychain-access-groups entitlement, so its keychain service has no
+        /// access group and its own name, apart from the direct build's items.
+        @State private var licenseService = LicenseService(
+            appName: "SaneHosts",
+            purchaseBackend: .setapp,
+            keychain: KeychainService(service: "com.mrsane.SaneHosts-setapp")
+        )
+    #else
+        @State private var licenseService = LicenseService(
+            appName: "SaneHosts",
+            checkoutURL: LicenseService.directCheckoutURL(appSlug: "sanehosts"),
+            keychain: SaneHostsLicenseKeychain.makeService(),
+            proTrial: .init(storageKeyPrefix: "sanehosts.pro_trial")
+        )
+    #endif
+
+    /// Paid features listed on the welcome screen. The Setapp build has no
+    /// trial, so it leaves out the trial line.
+    private static let welcomeProFeatures: [(icon: String, text: String)] = {
+        var features: [(icon: String, text: String)] = [
+            ("checkmark", "Use all features for 14 days"),
+            ("doc.on.doc", "Unlimited profiles"),
+            ("arrow.down.circle", "Downloadable presets"),
+            ("arrow.triangle.merge", "Merge profiles"),
+            ("checklist", "Bulk enable/disable"),
+            ("square.and.arrow.down", "Import from file/URL"),
+            ("plus.square.on.square", "Duplicate profiles")
+        ]
+        #if SETAPP
+            features.removeFirst()
+        #endif
+        return features
+    }()
 
     init() {
-        updateEligibility = SaneUpdateEligibility.resolve(
-            bundleIdentifier: Bundle.main.bundleIdentifier,
-            releaseBundleIdentifier: "com.mrsane.SaneHosts",
-            bundlePath: Bundle.main.bundlePath
-        )
-        if updateEligibility.canUseInAppUpdates {
-            updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: updaterDelegate, userDriverDelegate: nil)
-            AppDelegate.updater = updaterController?.updater
-        } else {
-            updaterController = nil
-            AppDelegate.updater = nil
-        }
-        AppDelegate.updateEligibility = updateEligibility
+        #if !SETAPP
+            updateEligibility = SaneUpdateEligibility.resolve(
+                bundleIdentifier: Bundle.main.bundleIdentifier,
+                releaseBundleIdentifier: "com.mrsane.SaneHosts",
+                bundlePath: Bundle.main.bundlePath
+            )
+            if updateEligibility.canUseInAppUpdates {
+                updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: updaterDelegate, userDriverDelegate: nil)
+                AppDelegate.updater = updaterController?.updater
+            } else {
+                updaterController = nil
+                AppDelegate.updater = nil
+            }
+            AppDelegate.updateEligibility = updateEligibility
+        #endif
         UserDefaults.standard.set(300, forKey: "NSInitialToolTipDelay")
     }
 
@@ -232,15 +269,7 @@ struct SaneHostsApp: App {
                             ("arrow.triangle.2.circlepath", "Toggle entries on/off"),
                             ("network", "DNS cache flush")
                         ],
-                        proFeatures: [
-                            ("checkmark", "Use all features for 14 days"),
-                            ("doc.on.doc", "Unlimited profiles"),
-                            ("arrow.down.circle", "Downloadable presets"),
-                            ("arrow.triangle.merge", "Merge profiles"),
-                            ("checklist", "Bulk enable/disable"),
-                            ("square.and.arrow.down", "Import from file/URL"),
-                            ("plus.square.on.square", "Duplicate profiles")
-                        ],
+                        proFeatures: Self.welcomeProFeatures,
                         licenseService: licenseService,
                         autoDismissOnPro: false,
                         onComplete: { customerUIWelcomeGatePresented = false }
@@ -283,15 +312,7 @@ struct SaneHostsApp: App {
                                     ("arrow.triangle.2.circlepath", "Toggle entries on/off"),
                                     ("network", "DNS cache flush")
                                 ],
-                                proFeatures: [
-                                    ("checkmark", "Use all features for 14 days"),
-                                    ("doc.on.doc", "Unlimited profiles"),
-                                    ("arrow.down.circle", "Downloadable presets"),
-                                    ("arrow.triangle.merge", "Merge profiles"),
-                                    ("checklist", "Bulk enable/disable"),
-                                    ("square.and.arrow.down", "Import from file/URL"),
-                                    ("plus.square.on.square", "Duplicate profiles")
-                                ],
+                                proFeatures: Self.welcomeProFeatures,
                                 licenseService: licenseService
                             )
                         }
@@ -319,15 +340,24 @@ struct SaneHostsApp: App {
         .defaultSize(width: 900, height: 650)
         .windowStyle(.automatic)
         .commands {
-            SaneHostsAppCommands(updater: updaterController?.updater, updateEligibility: updateEligibility)
+            #if SETAPP
+                SaneHostsAppCommands()
+            #else
+                SaneHostsAppCommands(updater: updaterController?.updater, updateEligibility: updateEligibility)
+            #endif
         }
         .onChange(of: hideDockIcon) { _, newValue in
             SaneActivationPolicy.applyPolicy(showDockIcon: !newValue)
         }
 
         Settings {
-            SaneHostsSettingsView(updater: updaterController?.updater, updateEligibility: updateEligibility, licenseService: licenseService)
-                .preferredColorScheme(.dark)
+            #if SETAPP
+                SaneHostsSettingsView(licenseService: licenseService)
+                    .preferredColorScheme(.dark)
+            #else
+                SaneHostsSettingsView(updater: updaterController?.updater, updateEligibility: updateEligibility, licenseService: licenseService)
+                    .preferredColorScheme(.dark)
+            #endif
         }
         .defaultSize(
             width: 640,
@@ -344,8 +374,10 @@ struct SaneHostsApp: App {
 
 struct SaneHostsAppCommands: Commands {
     @Environment(\.openWindow) private var openWindow
-    let updater: SPUUpdater?
-    let updateEligibility: SaneUpdateEligibility
+    #if !SETAPP
+        let updater: SPUUpdater?
+        let updateEligibility: SaneUpdateEligibility
+    #endif
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -364,9 +396,11 @@ struct SaneHostsAppCommands: Commands {
             .keyboardShortcut("i", modifiers: .command)
         }
 
-        CommandGroup(after: .appInfo) {
-            CheckForUpdatesView(updater: updater, updateEligibility: updateEligibility)
-        }
+        #if !SETAPP
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesView(updater: updater, updateEligibility: updateEligibility)
+            }
+        #endif
 
         CommandGroup(replacing: .help) {
             Button("Show Tutorial") {
@@ -449,16 +483,19 @@ struct WindowActionCapture: ViewModifier {
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "com.mrsane.SaneHosts", category: "AppDelegate")
-    weak static var updater: SPUUpdater?
-    static var updateEligibility: SaneUpdateEligibility = .notInstalledInApplications
+    #if !SETAPP
+        weak static var updater: SPUUpdater?
+        static var updateEligibility: SaneUpdateEligibility = .notInstalledInApplications
+    #endif
 
     func applicationDidFinishLaunching(_: Notification) {
         #if !APP_STORE && !SETAPP
             SaneHostsDirectSupport.install()
         #endif
         NSApp.appearance = NSAppearance(named: .darkAqua)
-        // Move to /Applications if running from Downloads (Release only)
-        #if !DEBUG
+        // Move to /Applications if running from Downloads (direct Release only;
+        // Setapp installs and moves its own apps)
+        #if !DEBUG && !SETAPP
             SaneApplicationMover.moveToApplicationsFolderIfNeeded(prompt: .init(
                 messageText: "Move to Applications?",
                 informativeText: "{appName} works best from your Applications folder. Move it there now? You may be asked for your password.",
@@ -474,6 +511,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         registerHelperDaemon()
         BlocklistAutoUpdater.shared.start()
+        #if SETAPP
+            SetappManager.shared.showReleaseNotesWindowIfNeeded()
+        #endif
     }
 
     private func registerHelperDaemon() {
@@ -545,29 +585,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Setapp delivers updates, so the Setapp build has no Check for Updates item.
     private var directUpdateAction: Selector? {
-        #selector(checkForUpdates)
+        #if SETAPP
+            return nil
+        #else
+            return #selector(checkForUpdates)
+        #endif
     }
 
     private var directUpdateConfigurator: ((NSMenuItem) -> Void)? {
-        { [weak self] item in
-            self?.configureUpdateItem(item)
-        }
+        #if SETAPP
+            return nil
+        #else
+            return { [weak self] item in
+                self?.configureUpdateItem(item)
+            }
+        #endif
     }
 
-    private func configureUpdateItem(_ item: NSMenuItem) {
-        let canUpdate = Self.updateEligibility.canUseInAppUpdates && Self.updater != nil
-        item.isEnabled = canUpdate
-        item.toolTip = canUpdate ? nil : Self.updateEligibility.userFacingStatus
-    }
-
-    @objc func checkForUpdates() {
-        guard Self.updateEligibility.canUseInAppUpdates, let updater = AppDelegate.updater else {
-            NSSound.beep()
-            return
+    #if !SETAPP
+        private func configureUpdateItem(_ item: NSMenuItem) {
+            let canUpdate = Self.updateEligibility.canUseInAppUpdates && Self.updater != nil
+            item.isEnabled = canUpdate
+            item.toolTip = canUpdate ? nil : Self.updateEligibility.userFacingStatus
         }
-        updater.checkForUpdates()
-    }
+
+        @objc func checkForUpdates() {
+            guard Self.updateEligibility.canUseInAppUpdates, let updater = AppDelegate.updater else {
+                NSSound.beep()
+                return
+            }
+            updater.checkForUpdates()
+        }
+    #endif
 
     @objc func quit() {
         NSApp.terminate(nil)
@@ -738,14 +789,16 @@ struct MenuBarMenuContent: View {
                 SettingsActionStorage.shared.showSettings(tab: .about)
             }
 
-            Button(SaneStandardMenu.checkForUpdatesTitle) {
-                guard AppDelegate.updateEligibility.canUseInAppUpdates, let updater = AppDelegate.updater else {
-                    NSSound.beep()
-                    return
+            #if !SETAPP
+                Button(SaneStandardMenu.checkForUpdatesTitle) {
+                    guard AppDelegate.updateEligibility.canUseInAppUpdates, let updater = AppDelegate.updater else {
+                        NSSound.beep()
+                        return
+                    }
+                    updater.checkForUpdates()
                 }
-                updater.checkForUpdates()
-            }
-            .disabled(!AppDelegate.updateEligibility.canUseInAppUpdates || AppDelegate.updater == nil)
+                .disabled(!AppDelegate.updateEligibility.canUseInAppUpdates || AppDelegate.updater == nil)
+            #endif
 
             Divider()
 
@@ -757,56 +810,64 @@ struct MenuBarMenuContent: View {
         .onAppear {
             WindowActionStorage.shared.openWindow = openWindow
             SettingsActionStorage.shared.capture(openSettings)
+            #if SETAPP
+                // SaneHosts is a menu bar app: opening its menu counts as use.
+                SetappManager.shared.reportUsageEvent(.userInteraction)
+            #endif
         }
     }
 }
 
-// MARK: - Sparkle Check for Updates
+#if !SETAPP
 
-struct CheckForUpdatesView: View {
-    @ObservedObject private var checkForUpdatesViewModel: CheckForUpdatesViewModel
+    // MARK: - Sparkle Check for Updates
 
-    init(updater: SPUUpdater?, updateEligibility: SaneUpdateEligibility) {
-        checkForUpdatesViewModel = CheckForUpdatesViewModel(updater: updater, updateEligibility: updateEligibility)
-    }
+    struct CheckForUpdatesView: View {
+        @ObservedObject private var checkForUpdatesViewModel: CheckForUpdatesViewModel
 
-    var body: some View {
-        Button(SaneStandardMenu.checkForUpdatesTitle) {
-            checkForUpdatesViewModel.checkForUpdates()
+        init(updater: SPUUpdater?, updateEligibility: SaneUpdateEligibility) {
+            checkForUpdatesViewModel = CheckForUpdatesViewModel(updater: updater, updateEligibility: updateEligibility)
         }
-        .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
-        .help(checkForUpdatesViewModel.statusText)
-    }
-}
 
-final class CheckForUpdatesViewModel: ObservableObject {
-    @Published var canCheckForUpdates = false
-    @Published var statusText: String = ""
-    private let updater: SPUUpdater?
-    private let updateEligibility: SaneUpdateEligibility
-
-    init(updater: SPUUpdater?, updateEligibility: SaneUpdateEligibility) {
-        self.updater = updater
-        self.updateEligibility = updateEligibility
-        statusText = updateEligibility.canUseInAppUpdates ? "" : updateEligibility.userFacingStatus
-        guard updateEligibility.canUseInAppUpdates, let updater else { return }
-        updater.publisher(for: \.canCheckForUpdates)
-            .assign(to: &$canCheckForUpdates)
-    }
-
-    func checkForUpdates() {
-        guard updateEligibility.canUseInAppUpdates, let updater else {
-            NSSound.beep()
-            return
+        var body: some View {
+            Button(SaneStandardMenu.checkForUpdatesTitle) {
+                checkForUpdatesViewModel.checkForUpdates()
+            }
+            .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
+            .help(checkForUpdatesViewModel.statusText)
         }
-        updater.checkForUpdates()
     }
-}
 
-// MARK: - Sparkle Updater Delegate
+    final class CheckForUpdatesViewModel: ObservableObject {
+        @Published var canCheckForUpdates = false
+        @Published var statusText: String = ""
+        private let updater: SPUUpdater?
+        private let updateEligibility: SaneUpdateEligibility
 
-final class SaneHostsUpdaterDelegate: NSObject, SPUUpdaterDelegate {
-    func feedURLString(for _: SPUUpdater) -> String? {
-        "https://sanehosts.com/appcast.xml"
+        init(updater: SPUUpdater?, updateEligibility: SaneUpdateEligibility) {
+            self.updater = updater
+            self.updateEligibility = updateEligibility
+            statusText = updateEligibility.canUseInAppUpdates ? "" : updateEligibility.userFacingStatus
+            guard updateEligibility.canUseInAppUpdates, let updater else { return }
+            updater.publisher(for: \.canCheckForUpdates)
+                .assign(to: &$canCheckForUpdates)
+        }
+
+        func checkForUpdates() {
+            guard updateEligibility.canUseInAppUpdates, let updater else {
+                NSSound.beep()
+                return
+            }
+            updater.checkForUpdates()
+        }
     }
-}
+
+    // MARK: - Sparkle Updater Delegate
+
+    final class SaneHostsUpdaterDelegate: NSObject, SPUUpdaterDelegate {
+        func feedURLString(for _: SPUUpdater) -> String? {
+            "https://sanehosts.com/appcast.xml"
+        }
+    }
+
+#endif

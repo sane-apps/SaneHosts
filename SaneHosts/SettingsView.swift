@@ -1,6 +1,8 @@
 import AppKit
 import SaneHostsFeature
-import Sparkle
+#if !SETAPP
+    import Sparkle
+#endif
 import SwiftUI
 
 enum SaneHostsSettingsTab: String, SaneSettingsTab {
@@ -26,8 +28,10 @@ enum SaneHostsSettingsTab: String, SaneSettingsTab {
 }
 
 struct SaneHostsSettingsView: View {
-    let updater: SPUUpdater?
-    let updateEligibility: SaneUpdateEligibility
+    #if !SETAPP
+        let updater: SPUUpdater?
+        let updateEligibility: SaneUpdateEligibility
+    #endif
     var licenseService: LicenseService
     @State private var selectedTab: SaneHostsSettingsTab?
 
@@ -38,7 +42,11 @@ struct SaneHostsSettingsView: View {
         ) { tab in
             switch tab {
             case .general:
-                GeneralSettingsTab(updater: updater, updateEligibility: updateEligibility)
+                #if SETAPP
+                    GeneralSettingsTab()
+                #else
+                    GeneralSettingsTab(updater: updater, updateEligibility: updateEligibility)
+                #endif
             case .license:
                 LicenseSettingsTabContent(licenseService: licenseService)
             case .about:
@@ -58,10 +66,12 @@ struct GeneralSettingsTab: View {
     @AppStorage(BlocklistAutoUpdater.enabledKey) private var autoUpdateLists = true
     @AppStorage(ProtectionLock.enabledKey) private var protectionLocked = false
     @State private var lastListCheck: Date?
-    let updater: SPUUpdater?
-    let updateEligibility: SaneUpdateEligibility
-    @State private var automaticallyChecksForUpdates = false
-    @State private var updateCheckFrequency = SaneSparkleCheckFrequency.daily
+    #if !SETAPP
+        let updater: SPUUpdater?
+        let updateEligibility: SaneUpdateEligibility
+        @State private var automaticallyChecksForUpdates = false
+        @State private var updateCheckFrequency = SaneSparkleCheckFrequency.daily
+    #endif
 
     var body: some View {
         ScrollView {
@@ -107,33 +117,35 @@ struct GeneralSettingsTab: View {
                         .padding(.vertical, 10)
                 }
 
-                CompactSection("Software Updates", icon: "arrow.triangle.2.circlepath", iconColor: .saneAccent) {
-                    SaneSparkleRow(
-                        automaticallyChecks: Binding(
-                            get: { automaticallyChecksForUpdates },
-                            set: { newValue in
-                                automaticallyChecksForUpdates = newValue
-                                updater?.automaticallyChecksForUpdates = newValue
+                #if !SETAPP
+                    CompactSection("Software Updates", icon: "arrow.triangle.2.circlepath", iconColor: .saneAccent) {
+                        SaneSparkleRow(
+                            automaticallyChecks: Binding(
+                                get: { automaticallyChecksForUpdates },
+                                set: { newValue in
+                                    automaticallyChecksForUpdates = newValue
+                                    updater?.automaticallyChecksForUpdates = newValue
+                                }
+                            ),
+                            checkFrequency: Binding(
+                                get: { updateCheckFrequency },
+                                set: { newValue in
+                                    updateCheckFrequency = newValue
+                                    updater?.updateCheckInterval = newValue.interval
+                                }
+                            ),
+                            isAvailable: updateEligibility.canUseInAppUpdates && updater != nil,
+                            unavailableStatus: updateEligibility.userFacingStatus,
+                            onCheckNow: {
+                                guard updateEligibility.canUseInAppUpdates, let updater else {
+                                    NSSound.beep()
+                                    return
+                                }
+                                updater.checkForUpdates()
                             }
-                        ),
-                        checkFrequency: Binding(
-                            get: { updateCheckFrequency },
-                            set: { newValue in
-                                updateCheckFrequency = newValue
-                                updater?.updateCheckInterval = newValue.interval
-                            }
-                        ),
-                        isAvailable: updateEligibility.canUseInAppUpdates && updater != nil,
-                        unavailableStatus: updateEligibility.userFacingStatus,
-                        onCheckNow: {
-                            guard updateEligibility.canUseInAppUpdates, let updater else {
-                                NSSound.beep()
-                                return
-                            }
-                            updater.checkForUpdates()
-                        }
-                    )
-                }
+                        )
+                    }
+                #endif
             }
             .padding(.horizontal, 24)
             .padding(.top, 16)
@@ -142,10 +154,12 @@ struct GeneralSettingsTab: View {
         }
         .onAppear {
             lastListCheck = BlocklistAutoUpdater.lastCheck()
-            automaticallyChecksForUpdates = updater?.automaticallyChecksForUpdates ?? false
-            let interval = updater?.updateCheckInterval ?? SaneSparkleCheckFrequency.daily.interval
-            updateCheckFrequency = SaneSparkleCheckFrequency.resolve(updateCheckInterval: interval)
-            updater?.updateCheckInterval = SaneSparkleCheckFrequency.normalizedInterval(from: interval)
+            #if !SETAPP
+                automaticallyChecksForUpdates = updater?.automaticallyChecksForUpdates ?? false
+                let interval = updater?.updateCheckInterval ?? SaneSparkleCheckFrequency.daily.interval
+                updateCheckFrequency = SaneSparkleCheckFrequency.resolve(updateCheckInterval: interval)
+                updater?.updateCheckInterval = SaneSparkleCheckFrequency.normalizedInterval(from: interval)
+            #endif
         }
     }
 
@@ -205,6 +219,10 @@ struct AboutTab: View {
     }
 }
 
+/// Third-party notices shown in About. Only the direct build ships Sparkle.
+#if SETAPP
+    private let saneHostsLicenses: [SaneAboutView.LicenseEntry] = []
+#else
 private let saneHostsLicenses: [SaneAboutView.LicenseEntry] = [
     SaneAboutView.LicenseEntry(
         name: "Sparkle",
@@ -221,3 +239,4 @@ private let saneHostsLicenses: [SaneAboutView.LicenseEntry] = [
         """
     )
 ]
+#endif
