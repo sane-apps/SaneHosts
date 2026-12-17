@@ -320,20 +320,9 @@ struct SaneHostsApp: App {
             }
             .onAppear {
                 licenseService.checkCachedLicense()
-                let isPro = licenseService.isPro
                 let isFirstLaunch = !hasSeenWelcome
                 if isFirstLaunch, SaneBackgroundAppDefaults.launchAtLogin {
                     SaneLoginItemPolicy.scheduleDefaultLaunchAtLoginPrompt(appName: "SaneHosts")
-                }
-                Task.detached {
-                    if isPro {
-                        await EventTracker.log("app_launch_pro", app: "sanehosts")
-                    } else {
-                        await EventTracker.log("app_launch_free", app: "sanehosts")
-                    }
-                    if isFirstLaunch, !isPro {
-                        await EventTracker.log("new_free_user", app: "sanehosts")
-                    }
                 }
             }
         }
@@ -681,24 +670,12 @@ class MenuBarProfileStore: ObservableObject {
             if let warning {
                 lastError = warning
             }
-            if markFirstValueActionIfNeeded() {
-                await EventTracker.log("first_value_action", app: "sanehosts")
-            }
         } catch {
             lastError = HostsServiceError.actionErrorMessage(
                 for: error,
                 action: "Couldn’t activate \(profile.name)"
             )
         }
-    }
-
-    private func markFirstValueActionIfNeeded() -> Bool {
-        // Setapp builds send no usage events, so they keep no "already sent" marker either.
-        guard EventTracker.sendsUsageEvents else { return false }
-        let key = "SaneApps.EventTracker.logged.sanehosts.first_value_action"
-        guard !UserDefaults.standard.bool(forKey: key) else { return false }
-        UserDefaults.standard.set(true, forKey: key)
-        return true
     }
 
     func deactivateProfile() async {

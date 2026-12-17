@@ -153,19 +153,25 @@ struct SetappBuildSourceTests {
         #expect(endAfter.lowerBound > sparkleRow.upperBound)
     }
 
-    @Test("Setapp build sends no usage pings and stores no ping markers")
-    func setappSendsNoUsagePings() throws {
-        // SaneUI's EventTracker reads SaneDistributionChannel=setapp at run time and sends nothing;
-        // the app's own first-value marker must check the same switch before it writes a key.
-        let plist = try Self.plist("SaneHosts/Info-Setapp.plist")
-        #expect(plist["SaneDistributionChannel"] as? String == "setapp")
-        let app = try Self.read("SaneHosts/SaneHostsApp.swift")
-        let marker = try #require(app.range(of: "private func markFirstValueActionIfNeeded() -> Bool {"))
-        let body = app[marker.upperBound...].prefix(400)
-        #expect(body.contains("guard EventTracker.sendsUsageEvents else { return false }"))
-        let guardIndex = try #require(body.range(of: "EventTracker.sendsUsageEvents"))
-        let writeIndex = try #require(body.range(of: "UserDefaults.standard.set(true"))
-        #expect(guardIndex.lowerBound < writeIndex.lowerBound)
+    @Test("No channel sends usage pings or stores ping markers (owner, 17 Dec 2026)")
+    func noChannelSendsUsagePings() throws {
+        // Usage events are off in direct, App Store and Setapp builds alike. The pinned SaneUI
+        // (389ec1f or later) makes EventTracker a no-op; the app must not call it or keep markers.
+        let root = Self.projectRoot
+        var checked = 0
+        for folder in ["SaneHosts", "SaneHostsHelper", "SaneHostsPackage/Sources"] {
+            let dir = root.appendingPathComponent(folder)
+            guard let files = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { continue }
+            for case let file as URL in files where file.pathExtension == "swift" {
+                let text = try String(contentsOf: file, encoding: .utf8)
+                #expect(!text.contains("EventTracker"), "\(file.lastPathComponent)")
+                #expect(!text.contains("dist.saneapps.com"), "\(file.lastPathComponent)")
+                #expect(!text.contains("api/event"), "\(file.lastPathComponent)")
+                checked += 1
+            }
+        }
+        #expect(checked > 20)
+        #expect(try Self.read("SaneHostsPackage/Package.swift").contains("revision: \"389ec1fb266782c8f1419a9ff7636ce9eb621a0e\""))
     }
 
     @Test("Setapp build number is ahead of the in-review build 1130")

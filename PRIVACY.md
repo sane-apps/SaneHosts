@@ -2,7 +2,7 @@
 
 > [README](README.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT](DEVELOPMENT.md) · [PRIVACY](PRIVACY.md) · [SECURITY](SECURITY.md)
 
-**Last updated: July 27, 2026**
+**Last updated: December 17, 2026**
 
 SaneHosts is built to keep your hosts data on your Mac. Here is the plain-English version: your profiles and hosts entries stay local, and the app only talks to the network in a few specific cases.
 
@@ -10,7 +10,7 @@ SaneHosts is built to keep your hosts data on your Mac. Here is the plain-Englis
 
 **Your hosts entries and profiles stay on your Mac.** SaneHosts does not upload that data to SaneApps servers.
 
-The app may send a few simple anonymous product events, such as app launches, onboarding progress, checkout/license events, trial or paid-access status, app version, build, OS version, platform, and distribution channel. Those events do not include your hosts entries, profile contents, personal files, device identifiers, or account identifiers.
+The app sends no usage counts or analytics, in any edition: direct download or Setapp. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.
 
 ## What We Do Not Collect
 
@@ -19,6 +19,7 @@ SaneHosts does not collect:
 - Your hosts entries or profile contents on SaneApps servers
 - Personal files from your Mac
 - Crash reports
+- Usage counts or analytics
 - Your administrator password
 
 ## What Stays On Your Mac
@@ -42,7 +43,7 @@ SaneHosts uses the network only when:
 - You choose a protection level or blocklist that has not already been cached or bundled locally
 - You click **Update Now** on a profile, or the weekly list update runs for your active profile (you can turn this off in Settings > General > Blocklists). It downloads the same blocklist URLs the profile was built from.
 - It checks for app updates, if update checks are enabled
-- It sends a few simple anonymous product events, such as trial launches and license activation
+- It validates your license key with SaneApps’ license server (`license.saneapps.com`)
 
 Your hosts entries and profile contents are not sent to SaneApps.
 
@@ -51,7 +52,6 @@ Your hosts entries and profile contents are not sent to SaneApps.
 SaneHosts uses a small number of outside services:
 
 - **Sparkle** to check for app updates
-- **SaneApps distribution service** to receive simple anonymous product events
 - **Stripe (Stripe Managed Payments)** as Merchant of Record to process purchases and tax
 - **SaneApps license server (`license.saneapps.com`)** to issue and validate license keys
 - **Cloudflare Web Analytics** on public website pages for privacy-preserving aggregate traffic counts
