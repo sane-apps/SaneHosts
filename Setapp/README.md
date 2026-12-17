@@ -6,13 +6,24 @@ build is a separate app target, `SaneHostsSetapp`, with its own scheme of the
 same name and the `Release-Setapp` configuration. It:
 
 - uses bundle ID `com.mrsane.SaneHosts-setapp` (Setapp never lets it change);
-- links the Setapp framework and never links Sparkle;
+- links the Setapp framework (5.6.0, Swift Package Manager,
+  `https://github.com/MacPaw/Setapp-framework.git`) and never links Sparkle;
 - has no trial, license key, checkout, donation or update UI (`SETAPP` flag);
 - has no `keychain-access-groups` entitlement
   (`SaneHosts/SaneHostsSetapp.entitlements`), so it needs no provisioning
   profile;
-- embeds the same privileged helper. The helper accepts callers signed by our
-  team (M78L6FXD48) with either SaneHosts bundle ID and nothing else.
+- embeds its own privileged helper, `com.mrsane.SaneHosts-setapp.SaneHostsHelper`
+  (bundle ID, launchd label and Mach service; Setapp's `<app ID>-setapp.<name>`
+  rule). Its launchd plist is `com.mrsane.SaneHosts-setapp.SaneHostsHelper.plist`
+  in this folder, and `Config/HelperSetapp.xcconfig` builds it (Release-Setapp
+  only; Debug embeds the direct helper and warns). It accepts only
+  `com.mrsane.SaneHosts-setapp` signed by our team (M78L6FXD48). The direct
+  helper keeps `com.mrsane.SaneHostsHelper` and accepts only the direct app.
+  Why separate: launchd has one job per label. With a shared label, a Mac that
+  already had the direct app kept the direct helper, the Setapp app saw it as
+  enabled, never installed its own, and the direct helper refused it;
+- uses its own build number (`CURRENT_PROJECT_VERSION` in `Config/Setapp.xcconfig`,
+  1130 now), which must rise with every Setapp upload.
 
 The direct target links neither the Setapp framework nor this key.
 

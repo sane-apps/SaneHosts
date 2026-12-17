@@ -11,6 +11,12 @@ PRODUCT_BUNDLE_IDENTIFIER = com.mrsane.SaneHosts-setapp
 INFOPLIST_FILE = SaneHosts/Info-Setapp.plist
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SETAPP
 
+// Setapp needs a new build number for each upload; the direct build keeps
+// Shared.xcconfig's number. 1129 went to Setapp first (16 Dec 2026 draft);
+// 1130 carries the Setapp helper's own label. Keep this above every build
+// already uploaded to Setapp, and above Shared.xcconfig's number.
+CURRENT_PROJECT_VERSION = 1130
+
 // ==========================================
 // Signing
 // ==========================================

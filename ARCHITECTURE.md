@@ -18,7 +18,7 @@ SaneHosts is a native macOS app for managing `/etc/hosts` through curated profil
 ## System Context
 
 - **Host app**: SwiftUI UI + shared logic in `SaneHostsPackage`.
-- **Privileged helper**: XPC LaunchDaemon for root writes to `/etc/hosts`.
+- **Privileged helper**: XPC LaunchDaemon for root writes to `/etc/hosts`. Each build has its own: the direct app registers `com.mrsane.SaneHostsHelper`, the Setapp app registers `com.mrsane.SaneHosts-setapp.SaneHostsHelper` (`HostsHelperIdentity`), and each helper accepts only its own app's signature.
 - **Fallback path**: AppleScript with admin password if helper is unavailable.
 - **Sparkle**: Update checks via appcast.
 - **No GitHub DMG**: DMGs are hosted on Cloudflare R2, not in GitHub.

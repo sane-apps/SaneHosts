@@ -116,14 +116,19 @@ struct SetappBuildSourceTests {
         #expect(scheme.contains("<ArchiveAction\n      buildConfiguration = \"Release-Setapp\""))
     }
 
-    @Test("Package.resolved pins Setapp 5.0.1, matching SaneClip", arguments: [
+    /// 5.6.0 (11 Dec 2026): needs hardened runtime and a team ID on release builds,
+    /// and quits ad-hoc signed Debug builds. Both SaneHosts builds are Developer ID.
+    @Test("Package.resolved pins Setapp 5.6.0 at its tagged commit", arguments: [
         "SaneHosts.xcworkspace/xcshareddata/swiftpm/Package.resolved",
         "SaneHosts.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
     ])
     func setappPinned(path: String) throws {
         let resolved = try Self.read(path)
         #expect(resolved.contains("\"identity\" : \"setapp-framework\""))
-        #expect(resolved.contains("\"version\" : \"5.0.1\""))
+        #expect(resolved.contains("\"version\" : \"5.6.0\""))
+        #expect(resolved.contains("\"revision\" : \"0eac0416f4fddf8cd8b879e0a432012886ac0eb8\""))
+        let project = try Self.read("SaneHosts.xcodeproj/project.pbxproj")
+        #expect(project.contains("repositoryURL = \"https://github.com/MacPaw/Setapp-framework.git\";\n\t\t\trequirement = {\n\t\t\t\tkind = upToNextMajorVersion;\n\t\t\t\tminimumVersion = 5.6.0;"))
     }
 
     @Test("App source keeps Sparkle and the trial out of the Setapp build and reports Setapp usage")

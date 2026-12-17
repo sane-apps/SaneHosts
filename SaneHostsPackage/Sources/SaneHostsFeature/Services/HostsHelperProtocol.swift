@@ -55,19 +55,54 @@ public protocol HostsHelperProtocol {
     func getVersion(reply: @escaping (String) -> Void)
 }
 
+// MARK: - Helper Identity
+
+/// Which privileged helper this app talks to. The direct and Setapp builds each
+/// ship their own helper under their own launchd label and Mach service, because
+/// launchd keeps one job per label: with a shared label, a Mac that already had the
+/// released direct helper (which accepts only `com.mrsane.SaneHosts`) made the
+/// Setapp app skip registering its own helper and then get refused.
+public struct HostsHelperIdentity: Equatable, Sendable {
+    /// launchd label, Mach service name and helper bundle ID (all the same).
+    public let label: String
+
+    public var machServiceName: String { label }
+    public var helperBundleID: String { label }
+    /// LaunchDaemon plist file name in `Contents/Library/LaunchDaemons`, which
+    /// `SMAppService.daemon(plistName:)` looks up.
+    public var daemonPlistName: String { "\(label).plist" }
+
+    public static let directAppBundleID = "com.mrsane.SaneHosts"
+    public static let setappAppBundleID = "com.mrsane.SaneHosts-setapp"
+
+    /// The direct download's helper, unchanged since it shipped.
+    public static let direct = HostsHelperIdentity(label: "com.mrsane.SaneHostsHelper")
+    /// The Setapp build's helper (Setapp's `<app ID>-setapp.<name>` rule).
+    public static let setapp = HostsHelperIdentity(label: "com.mrsane.SaneHosts-setapp.SaneHostsHelper")
+
+    public static func forApp(bundleIdentifier: String?) -> HostsHelperIdentity {
+        bundleIdentifier == setappAppBundleID ? .setapp : .direct
+    }
+
+    /// The helper that belongs to the running app.
+    public static var current: HostsHelperIdentity {
+        forApp(bundleIdentifier: Bundle.main.bundleIdentifier)
+    }
+}
+
 // MARK: - Helper Constants
 
 public enum HostsHelperConstants {
-    public static let helperBundleID = "com.mrsane.SaneHostsHelper"
+    public static var helperBundleID: String { HostsHelperIdentity.current.helperBundleID }
 
-    public static let machServiceName = "com.mrsane.SaneHostsHelper"
+    public static var machServiceName: String { HostsHelperIdentity.current.machServiceName }
 
     public static let hostsFilePath = "/etc/hosts"
 
     public static let version = "1.0.1"
 
     /// LaunchDaemon plist filename (for SMAppService registration)
-    public static let daemonPlistName = "com.mrsane.SaneHostsHelper.plist"
+    public static var daemonPlistName: String { HostsHelperIdentity.current.daemonPlistName }
 }
 
 /// Once the privileged helper is running it already writes as root and

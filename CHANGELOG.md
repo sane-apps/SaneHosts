@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Setapp build only: it now installs its own helper
+  (`com.mrsane.SaneHosts-setapp.SaneHostsHelper`) that accepts only the Setapp
+  app. Before, it shared the direct download's helper label, so on a Mac that
+  already had the direct app it skipped installing its own helper and the
+  direct helper refused it. The direct download's helper, its label and its
+  caller check are unchanged from 1.1.29. Setapp framework 5.6.0.
+
 ## [1.1.29] - 2026-12-15
 
 - Security: the helper that writes `/etc/hosts` now has macOS check the

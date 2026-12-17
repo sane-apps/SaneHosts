@@ -1,9 +1,15 @@
 // HelperSetapp.xcconfig
-// The privileged helper as built for the Setapp app: same identity, same
-// caller check (it accepts both SaneHosts bundle IDs), universal binary.
+// The privileged helper as built for the Setapp app (Release-Setapp only).
+// It has its own identity so it never shares a launchd slot with the direct
+// helper: bundle ID, launchd label and Mach service are all
+// com.mrsane.SaneHosts-setapp.SaneHostsHelper (Setapp's rule for extra
+// executables: <app bundle ID>-setapp.<name>). It accepts only the Setapp app
+// (com.mrsane.SaneHosts-setapp, team M78L6FXD48). The executable keeps the
+// name com.mrsane.SaneHostsHelper, so the Embed Helper phase is unchanged.
 
 #include "Helper.xcconfig"
 
+PRODUCT_BUNDLE_IDENTIFIER = com.mrsane.SaneHosts-setapp.SaneHostsHelper
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SETAPP
 ARCHS = $(ARCHS_STANDARD)
 ONLY_ACTIVE_ARCH = NO

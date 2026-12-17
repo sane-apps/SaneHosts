@@ -14,22 +14,45 @@ import os
 
 private let logger = Logger(subsystem: "com.mrsane.SaneHostsHelper", category: "Helper")
 
+// MARK: - Identity (one helper per build)
+
+/// The direct and Setapp builds each ship their own helper under their own launchd
+/// label and Mach service. launchd has one slot per label: when both builds shared
+/// `com.mrsane.SaneHostsHelper`, a Mac that already had the released direct app
+/// kept the direct helper, the Setapp app saw it as "already enabled", never
+/// registered its own copy, and the direct helper refused it.
+///
+/// Each helper accepts only its own app: Apple-issued certificate, our team, and
+/// that build's bundle ID. The direct helper's requirement and label are exactly
+/// what 1.1.29 shipped. The Setapp helper follows Setapp's rule for extra
+/// executables (`<app bundle ID>-setapp.<name>`).
+/// WARNING: the team ID MUST match the DEVELOPMENT_TEAM in Helper.xcconfig.
+enum HelperIdentity {
+    static let directClientRequirement =
+        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and identifier \"com.mrsane.SaneHosts\""
+    static let directMachServiceName = "com.mrsane.SaneHostsHelper"
+
+    static let setappClientRequirement =
+        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and identifier \"com.mrsane.SaneHosts-setapp\""
+    static let setappMachServiceName = "com.mrsane.SaneHosts-setapp.SaneHostsHelper"
+
+    #if SETAPP
+        static let clientRequirement = setappClientRequirement
+        static let machServiceName = setappMachServiceName
+    #else
+        static let clientRequirement = directClientRequirement
+        static let machServiceName = directMachServiceName
+    #endif
+}
+
 // MARK: - XPC Listener Delegate
 
 class HelperDelegate: NSObject, NSXPCListenerDelegate {
-    /// Code signing requirement every client must meet: Apple-issued certificate,
-    /// our team ID, and one of the two SaneHosts app bundle IDs (direct download
-    /// or Setapp). Both builds register the same daemon label, so whichever helper
-    /// is installed must accept either app. Nothing else is loosened.
-    /// WARNING: the team ID MUST match the DEVELOPMENT_TEAM in Helper.xcconfig.
-    static let clientRequirement =
-        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and (identifier \"com.mrsane.SaneHosts\" or identifier \"com.mrsane.SaneHosts-setapp\")"
-
     func listener(_: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
         // Let the system check the caller's code signature against the connection itself
         // (its audit token) on every message. A process ID can be reused by another
         // process, so the helper no longer looks the caller up by PID.
-        newConnection.setCodeSigningRequirement(Self.clientRequirement)
+        newConnection.setCodeSigningRequirement(HelperIdentity.clientRequirement)
 
         newConnection.exportedInterface = NSXPCInterface(with: HostsHelperProtocol.self)
         newConnection.exportedObject = HostsHelperService()
@@ -193,7 +216,6 @@ class HostsHelperService: NSObject, HostsHelperProtocol {
 
 enum HelperConstants {
     static let version = "1.0.1"
-    static let machServiceName = "com.mrsane.SaneHostsHelper"
 }
 
 enum HostsHelperError: LocalizedError {
@@ -222,10 +244,10 @@ protocol HostsHelperProtocol {
 // MARK: - Main
 
 let delegate = HelperDelegate()
-let listener = NSXPCListener(machServiceName: HelperConstants.machServiceName)
+let listener = NSXPCListener(machServiceName: HelperIdentity.machServiceName)
 listener.delegate = delegate
 listener.resume()
 
-logger.info("SaneHostsHelper v\(HelperConstants.version) started, listening on \(HelperConstants.machServiceName)")
+logger.info("SaneHostsHelper v\(HelperConstants.version) started, listening on \(HelperIdentity.machServiceName)")
 
 RunLoop.main.run()

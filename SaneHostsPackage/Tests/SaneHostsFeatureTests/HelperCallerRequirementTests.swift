@@ -2,15 +2,24 @@ import Foundation
 import Security
 import Testing
 
-/// Behavioral check of the privileged helper's caller requirement (#2215 follow-up
-/// for the Setapp build). The helper is a separate target, so the requirement is
-/// read from its source and evaluated with the Security framework against real
-/// code on disk: it must refuse unsigned, ad-hoc and other-team callers, and accept
-/// only Developer ID code from our team with one of the two SaneHosts bundle IDs.
+/// Behavioral check of the privileged helper's caller requirements (#2215 and the
+/// Setapp build). Each build has its own helper with its own launchd label, and
+/// each helper accepts only its own app: Apple-issued certificate, our team, and
+/// that build's bundle ID. The helper is a separate target, so the requirements
+/// are read from its source and evaluated with the Security framework against
+/// real code on disk.
 struct HelperCallerRequirementTests {
     static let teamID = "M78L6FXD48"
     static let directBundleID = "com.mrsane.SaneHosts"
     static let setappBundleID = "com.mrsane.SaneHosts-setapp"
+
+    /// The requirement the released direct helper (1.1.29, helper 1.0.1) enforces.
+    /// The direct helper must keep enforcing exactly this, so existing customers
+    /// see no change.
+    static let releasedDirectRequirement =
+        "anchor apple generic and certificate leaf[subject.OU] = \"M78L6FXD48\" and identifier \"com.mrsane.SaneHosts\""
+
+    static let requirementNames = ["directClientRequirement", "setappClientRequirement"]
 
     private static var projectRoot: URL {
         URL(fileURLWithPath: #filePath)
@@ -20,13 +29,14 @@ struct HelperCallerRequirementTests {
             .deletingLastPathComponent()
     }
 
-    /// The requirement string exactly as the helper compiles it.
-    static func helperRequirementText() throws -> String {
-        let source = try String(
-            contentsOf: projectRoot.appendingPathComponent("SaneHostsHelper/main.swift"),
-            encoding: .utf8
-        )
-        let declaration = try #require(source.range(of: "static let clientRequirement ="))
+    static func helperSource() throws -> String {
+        try String(contentsOf: projectRoot.appendingPathComponent("SaneHostsHelper/main.swift"), encoding: .utf8)
+    }
+
+    /// The string literal assigned to `static let <name> =` in the helper source.
+    static func helperStringLiteral(named name: String) throws -> String {
+        let source = try helperSource()
+        let declaration = try #require(source.range(of: "static let \(name) ="), "helper must declare \(name)")
         let afterDeclaration = source[declaration.upperBound...]
         let open = try #require(afterDeclaration.firstIndex(of: "\""))
         var literal = ""
@@ -43,23 +53,23 @@ struct HelperCallerRequirementTests {
             }
             index = afterDeclaration.index(after: index)
         }
-        Issue.record("clientRequirement string literal is not closed")
+        Issue.record("\(name) string literal is not closed")
         return literal
     }
 
-    static func compiledRequirement() throws -> SecRequirement {
+    static func compiledRequirement(named name: String) throws -> SecRequirement {
         var requirement: SecRequirement?
-        let status = try SecRequirementCreateWithString(helperRequirementText() as CFString, [], &requirement)
-        #expect(status == errSecSuccess, "requirement must compile, got \(status)")
+        let status = try SecRequirementCreateWithString(helperStringLiteral(named: name) as CFString, [], &requirement)
+        #expect(status == errSecSuccess, "\(name) must compile, got \(status)")
         return try #require(requirement)
     }
 
-    /// True when the code at `url` satisfies the helper's requirement.
-    static func helperAccepts(_ url: URL) throws -> Bool {
+    /// True when the code at `url` satisfies the named helper requirement.
+    static func helper(_ name: String, accepts url: URL) throws -> Bool {
         var staticCode: SecStaticCode?
         let createStatus = SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode)
         guard createStatus == errSecSuccess, let staticCode else { return false }
-        let status = try SecStaticCodeCheckValidity(staticCode, SecCSFlags(), compiledRequirement())
+        let status = try SecStaticCodeCheckValidity(staticCode, SecCSFlags(), compiledRequirement(named: name))
         return status == errSecSuccess
     }
 
@@ -85,77 +95,105 @@ struct HelperCallerRequirementTests {
         return binary
     }
 
-    // MARK: - Shape: only one bundle ID was added
+    // MARK: - Shape
 
-    @Test("Requirement keeps the Apple anchor and our team, and names exactly the two SaneHosts bundle IDs")
-    func requirementShape() throws {
-        let text = try Self.helperRequirementText()
-        _ = try Self.compiledRequirement()
-
-        #expect(text.hasPrefix("anchor apple generic and certificate leaf[subject.OU] = \"\(Self.teamID)\" and ("))
-        let identifiers = text.matches(of: #/identifier "([^"]+)"/#).map { String($0.output.1) }
-        #expect(Set(identifiers) == [Self.directBundleID, Self.setappBundleID])
-        #expect(identifiers.count == 2)
-        // The bundle IDs are only ever OR-ed with each other; the team and anchor
-        // clauses stay AND-ed in front of them.
-        #expect(text.components(separatedBy: " or ").count == 2)
-        #expect(!text.contains("identifier \"com.mrsane.SaneHosts\" or anchor"))
+    @Test("Direct helper keeps exactly the requirement shipped in 1.1.29")
+    func directRequirementIsUnchanged() throws {
+        #expect(try Self.helperStringLiteral(named: "directClientRequirement") == Self.releasedDirectRequirement)
     }
 
-    // MARK: - Refusals
+    @Test("Setapp helper requirement differs from the direct one only in the bundle ID")
+    func setappRequirementShape() throws {
+        let setapp = try Self.helperStringLiteral(named: "setappClientRequirement")
+        #expect(setapp == Self.releasedDirectRequirement.replacingOccurrences(
+            of: "identifier \"\(Self.directBundleID)\"",
+            with: "identifier \"\(Self.setappBundleID)\""
+        ))
+        // One identifier only, AND-ed after the anchor and team clauses.
+        #expect(setapp.matches(of: #/identifier "([^"]+)"/#).count == 1)
+        #expect(!setapp.contains(" or "))
+    }
 
-    @Test("Helper refuses an unsigned caller")
-    func refusesUnsignedCaller() throws {
+    @Test("Each build's helper compiles its own requirement", arguments: [
+        ("SETAPP", "setappClientRequirement"), ("direct", "directClientRequirement")
+    ])
+    func helperPicksRequirementPerBuild(build: String, name: String) throws {
+        let source = try Self.helperSource()
+        let ifSetapp = try #require(source.range(of: "#if SETAPP"))
+        let elseBranch = try #require(source.range(of: "#else", range: ifSetapp.upperBound ..< source.endIndex))
+        let endif = try #require(source.range(of: "#endif", range: elseBranch.upperBound ..< source.endIndex))
+        let branch = build == "SETAPP"
+            ? source[ifSetapp.upperBound ..< elseBranch.lowerBound]
+            : source[elseBranch.upperBound ..< endif.lowerBound]
+        #expect(branch.contains("static let clientRequirement = \(name)"))
+        #expect(source.contains("newConnection.setCodeSigningRequirement(HelperIdentity.clientRequirement)"))
+    }
+
+    // MARK: - Refusals (both helpers)
+
+    @Test("Helper refuses an unsigned caller", arguments: HelperCallerRequirementTests.requirementNames)
+    func refusesUnsignedCaller(name: String) throws {
         let binary = try Self.scratchBinary(named: "unsigned-caller")
         try Self.run("/usr/bin/codesign", ["--remove-signature", binary.path])
         #expect(try Self.run("/usr/bin/codesign", ["-v", binary.path]) != 0, "fixture must really be unsigned")
-        #expect(try !Self.helperAccepts(binary))
+        #expect(try !Self.helper(name, accepts: binary))
     }
 
     @Test("Helper refuses ad-hoc signed callers that claim either SaneHosts bundle ID", arguments: [
-        HelperCallerRequirementTests.directBundleID, HelperCallerRequirementTests.setappBundleID
+        ("directClientRequirement", HelperCallerRequirementTests.directBundleID),
+        ("directClientRequirement", HelperCallerRequirementTests.setappBundleID),
+        ("setappClientRequirement", HelperCallerRequirementTests.directBundleID),
+        ("setappClientRequirement", HelperCallerRequirementTests.setappBundleID)
     ])
-    func refusesAdHocCallerWithOurBundleID(bundleID: String) throws {
+    func refusesAdHocCallerWithOurBundleID(name: String, bundleID: String) throws {
         let binary = try Self.scratchBinary(named: "adhoc-caller")
         let status = try Self.run("/usr/bin/codesign", ["--force", "--sign", "-", "--identifier", bundleID, binary.path])
         #expect(status == 0, "ad-hoc fixture must sign")
-        #expect(try !Self.helperAccepts(binary))
+        #expect(try !Self.helper(name, accepts: binary))
     }
 
-    @Test("Helper refuses Apple-signed code from another team")
-    func refusesOtherTeamAppleSignedCode() throws {
+    @Test("Helper refuses Apple-signed code from another team", arguments: HelperCallerRequirementTests.requirementNames)
+    func refusesOtherTeamAppleSignedCode(name: String) throws {
         // /usr/bin/true passes "anchor apple generic" but is not our team or app.
-        #expect(try !Self.helperAccepts(URL(fileURLWithPath: "/usr/bin/true")))
+        #expect(try !Self.helper(name, accepts: URL(fileURLWithPath: "/usr/bin/true")))
     }
 
-    @Test("Helper refuses a real Developer ID app from another team", .enabled(if: HelperCallerRequirementTests.otherTeamApp() != nil))
-    func refusesOtherTeamDeveloperIDApp() throws {
+    @Test("Helper refuses a real Developer ID app from another team",
+          .enabled(if: HelperCallerRequirementTests.otherTeamApp() != nil),
+          arguments: HelperCallerRequirementTests.requirementNames)
+    func refusesOtherTeamDeveloperIDApp(name: String) throws {
         let app = try #require(Self.otherTeamApp())
-        #expect(try !Self.helperAccepts(app))
+        #expect(try !Self.helper(name, accepts: app))
     }
 
-    @Test("Helper refuses our own team's other apps", .enabled(if: HelperCallerRequirementTests.ownTeamOtherApp() != nil))
-    func refusesOwnTeamOtherApp() throws {
+    @Test("Helper refuses our own team's other apps",
+          .enabled(if: HelperCallerRequirementTests.ownTeamOtherApp() != nil),
+          arguments: HelperCallerRequirementTests.requirementNames)
+    func refusesOwnTeamOtherApp(name: String) throws {
         let app = try #require(Self.ownTeamOtherApp())
-        #expect(try !Self.helperAccepts(app))
+        #expect(try !Self.helper(name, accepts: app))
     }
 
-    // MARK: - Acceptance of the real apps
+    // MARK: - Each helper accepts only its own app
 
-    @Test("Helper accepts the installed direct SaneHosts app", .enabled(if: HelperCallerRequirementTests.installedDirectApp() != nil))
-    func acceptsInstalledDirectApp() throws {
+    @Test("Direct helper accepts the installed direct app; the Setapp helper refuses it",
+          .enabled(if: HelperCallerRequirementTests.installedDirectApp() != nil))
+    func installedDirectAppMatchesOnlyDirectHelper() throws {
         let app = try #require(Self.installedDirectApp())
-        #expect(try Self.helperAccepts(app))
+        #expect(try Self.helper("directClientRequirement", accepts: app))
+        #expect(try !Self.helper("setappClientRequirement", accepts: app))
     }
 
-    /// Set SANEHOSTS_REQUIREMENT_ACCEPT_APPS to a colon-separated list of signed
-    /// SaneHosts builds (for example the notarized Setapp build) to prove the
-    /// helper accepts each of them.
-    @Test("Helper accepts each signed SaneHosts build listed in SANEHOSTS_REQUIREMENT_ACCEPT_APPS",
-          .enabled(if: !HelperCallerRequirementTests.extraAcceptApps().isEmpty))
-    func acceptsListedSaneHostsBuilds() throws {
-        for app in Self.extraAcceptApps() {
-            #expect(try Self.helperAccepts(app), "helper must accept \(app.path)")
+    /// Set SANEHOSTS_REQUIREMENT_SETAPP_APPS to a colon-separated list of signed
+    /// Setapp builds (for example the notarized archive's app) to prove the
+    /// Setapp helper accepts each of them and the direct helper refuses them.
+    @Test("Setapp helper accepts each signed Setapp build; the direct helper refuses it",
+          .enabled(if: !HelperCallerRequirementTests.signedSetappApps().isEmpty))
+    func signedSetappBuildsMatchOnlySetappHelper() throws {
+        for app in Self.signedSetappApps() {
+            #expect(Self.bundleIdentifier(of: app) == Self.setappBundleID, "\(app.path) must be a Setapp build")
+            #expect(try Self.helper("setappClientRequirement", accepts: app), "Setapp helper must accept \(app.path)")
+            #expect(try !Self.helper("directClientRequirement", accepts: app), "direct helper must refuse \(app.path)")
         }
     }
 
@@ -178,8 +216,8 @@ struct HelperCallerRequirementTests {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    static func extraAcceptApps() -> [URL] {
-        (ProcessInfo.processInfo.environment["SANEHOSTS_REQUIREMENT_ACCEPT_APPS"] ?? "")
+    static func signedSetappApps() -> [URL] {
+        (ProcessInfo.processInfo.environment["SANEHOSTS_REQUIREMENT_SETAPP_APPS"] ?? "")
             .split(separator: ":")
             .map { URL(fileURLWithPath: String($0)) }
     }
