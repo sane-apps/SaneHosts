@@ -10,10 +10,25 @@
 
 ## Next actions
 
+- Setapp: upload `archive-1.1.29` on Blink as the first version draft through the portal (never Submit); prove the helper handshake on a Mac that has the Setapp desktop app.
+
 - Fix #2215 with setCodeSigningRequirement on the helper connection, then ship it with the #2216 and #2258 fixes in the next release.
 - #2258 residual: serialize per-profile mutations so a toggle made during the active profile's hosts write is not overwritten (plan in the 15 Dec 9:10 entry).
 - Owner decides on the reply to the reporter (draft in the 11 Dec note) and on SECURITY.md, which offers GitHub private vulnerability reporting while it is switched off.
 
+
+## 2026-12-16 9:15 PM ET (claude, Mini): Setapp 1.1.29 archive built, notarized and copied to Blink. NOT uploaded, NOT submitted.
+
+- Owner said yes today to a Setapp DRAFT of SaneHosts (not submitted). Plan: `~/SaneApps/outputs/sanehosts-icon-20261216/setapp-first-version/MINI_AGENT_PLAN.md`.
+- Built as a separate app target `SaneHostsSetapp` (scheme of the same name, `Release-Setapp` config, `Config/Setapp.xcconfig`, bundle ID `com.mrsane.SaneHosts-setapp`, Setapp 5.0.1 linked, no Sparkle, no keychain access group). The direct target's resolved build settings are identical to main (`xcodebuild -showBuildSettings` diff, Release and Debug; helper target Release too). The project file change is additions only.
+- `DirectDistributionSupport.swift` (GitHub Sponsors "Donate" copy) moved from the shared package into the direct app target, because the package never sees the `SETAPP` flag and Setapp's validator refused the archive with that link inside. Same code, same launch order for the direct app.
+- Helper caller check now accepts `com.mrsane.SaneHosts` or `com.mrsane.SaneHosts-setapp`, same Apple anchor and team M78L6FXD48. New `HelperCallerRequirementTests` refuse unsigned, ad-hoc (both IDs), Apple and other-team code and our other apps, and accept the installed direct app. `codesign -R` with the new requirement accepts both the direct app and the Setapp build.
+- `SaneMaster verify` passed 179 tests.
+- Archive: `~/SaneApps/outputs/setapp_review/20261217T013624Z-sanehosts-1.1.29-setapp/SaneHosts-Setapp-1.1.29.zip`, sha256 `7b1257a67f4918153f39e3ee37612a9e0d0143793c38ba5699c3c99c44c3feee`. Notarization Accepted (`006b71fb-4b47-4f5c-b6f7-0fd21153c2dd`), stapled, `spctl` "Notarized Developer ID". Embedded helper: Developer ID, hardened runtime, timestamp, universal. Root `SaneHosts.png` = `Setapp/sanehosts-setapp-icon-1024.png` (sha256 `34933c0d…ad6e`), `setapp_icon_tool validate` ok. `setapp_upload.rb --validate-only` passed.
+- Copied to Blink: `~/SaneApps/outputs/sanehosts-icon-20261216/setapp-first-version/archive-1.1.29/` (hashes match). The upload needs the portal page ("Add first version"): the scripted lane needs `.saneprocess` `setapp.enabled: true`, which needs a portal version id and 16:10 listing screenshots that do not exist yet. Never press Submit.
+- Launch on the Mini (proof: `~/SaneApps/outputs/sanehosts-icon-20261216/setapp-first-version/launch-proof/`): the Setapp build starts and the Setapp framework finds its public key, then holds the main thread during launch and retries the Setapp agent every 20 s, because the Setapp desktop app is not installed on the Mini. No window appears and the app never reaches the helper call, so the live helper handshake is NOT proven. The Mini's installed helper is the direct 1.1.29 one and still belongs to the direct app; `/etc/hosts` was not touched.
+- Known gap: both builds register the same daemon label. A Mac with both the direct and Setapp copies would share one helper; the new requirement accepts either app.
+- SaneProcess `a78ac090`: `setapp_package.rb` signs and checks embedded helper tools and finds `<App>/Assets.xcassets`; SaneHosts is listed in `setapp_config.rb` (disabled).
 
 ## 2026-12-16 4:35 PM ET (claude, Mini): Setapp icon NOT uploaded. The portal has no icon-only field for SaneHosts.
 
