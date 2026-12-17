@@ -11,6 +11,7 @@
 ## Next actions
 
 - Setapp: upload `archive-1.1.29` on Blink as the first version draft through the portal (never Submit); prove the helper handshake on a Mac that has the Setapp desktop app.
+- 16 Dec 2026, 9:06 PM ET (claude, Mini): helper handshake test NOT proven. Setapp desktop 4.0.4 is now installed on the Mini and signed in to the developer account. The build was refused twice: `api.macpaw.com/entitlement/v1/activations` returned 400 "app-not-purchased" (-412003), because the store does not list app 2200 yet, and the app quits before any helper call. Also, the shared helper label means a Mac that already has a released direct helper (which accepts only `com.mrsane.SaneHosts`) would refuse the Setapp app. `/etc/hosts` is byte-identical, and the direct app still reaches its helper. Proof: `~/SaneApps/outputs/sanehosts-icon-20261216/setapp-first-version/handshake-proof/README.md`.
 
 - Fix #2215 with setCodeSigningRequirement on the helper connection, then ship it with the #2216 and #2258 fixes in the next release.
 - #2258 residual: serialize per-profile mutations so a toggle made during the active profile's hosts write is not overwritten (plan in the 15 Dec 9:10 entry).
