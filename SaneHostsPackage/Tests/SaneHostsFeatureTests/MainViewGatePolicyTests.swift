@@ -437,9 +437,9 @@ struct DarkModeReadabilityPolicyTests {
             contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Views/CoachMarkOverlay.swift")
         )
 
-        #expect(overlaySource.contains("CGRect(origin: .zero, size: proxy.size)"))
+        #expect(overlaySource.contains("in: proxy.frame(in: .global)"))
         #expect(overlaySource.contains(".black.opacity(0.45)"))
-        #expect(overlaySource.contains(".fill(Color.black.opacity(0.92))"))
+        #expect(overlaySource.contains(".fill(SanePalette.navy)"))
         #expect(overlaySource.contains(".foregroundColor(.white)"))
     }
 }

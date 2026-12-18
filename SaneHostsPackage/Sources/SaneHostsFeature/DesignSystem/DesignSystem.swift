@@ -72,6 +72,7 @@ struct CompactSection<Content: View>: View {
                     Image(systemName: icon)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(iconColor)
+                        .frame(width: 20, height: 16)
                 }
                 Text(title)
                     .font(.headline)
@@ -138,7 +139,7 @@ struct CompactRow<Content: View>: View {
                 Image(systemName: icon)
                     .font(.body)
                     .foregroundStyle(iconColor)
-                    .frame(width: 20)
+                    .frame(width: 20, height: 16)
             }
             Text(label)
                 .font(.system(size: 13, weight: .medium))
@@ -146,7 +147,7 @@ struct CompactRow<Content: View>: View {
             Spacer()
             content
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -158,7 +159,7 @@ struct CompactRow<Content: View>: View {
 struct CompactDivider: View {
     var body: some View {
         Divider()
-            .padding(.leading, 12)
+            .padding(.horizontal, 14)
     }
 }
 

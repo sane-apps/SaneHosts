@@ -201,11 +201,12 @@ struct ProfileDetailView: View {
     private var listsRow: some View {
         let lastUpdated = BlocklistUpdater.lastUpdated(profile)
         let freshness = lastUpdated.map { ListFreshness(updated: $0) }
-        return HStack(spacing: 10) {
+        // Same icon column, spacing and text as the Source and Modified rows above.
+        return HStack(spacing: 8) {
             Image(systemName: isUpdatingLists ? "arrow.triangle.2.circlepath" : freshness?.icon ?? "exclamationmark.circle")
                 .font(.body)
                 .foregroundStyle(isUpdatingLists ? Color.saneAccent : freshness?.color ?? .orange)
-                .frame(width: 24)
+                .frame(width: 20, height: 16)
             Text("Lists")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
@@ -239,7 +240,7 @@ struct ProfileDetailView: View {
             .accessibilityLabel("Update lists now")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     private var sourceIcon: String {
@@ -296,6 +297,26 @@ struct ProfileDetailView: View {
     // MARK: - Bulk Actions Bar
 
     private var bulkActionsBar: some View {
+        // At the smallest window the symbols do not fit; without this fallback the bar
+        // widened the whole page and pushed Done and Activate off the right edge.
+        ViewThatFits(in: .horizontal) {
+            bulkActionsRow
+            bulkActionsRow.labelStyle(.titleOnly)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(colorScheme == .dark ? Color.saneAccent.opacity(0.1) : Color.saneAccent.opacity(0.05))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.saneAccent.opacity(0.3), lineWidth: 1)
+        )
+        .padding(.horizontal, 2)
+    }
+
+    private var bulkActionsRow: some View {
         HStack(spacing: 8) {
             Text("\(selectedEntries.count) selected")
                 .font(.system(size: 13, weight: .semibold))
@@ -360,17 +381,6 @@ struct ProfileDetailView: View {
             .help("Exit selection mode")
             .accessibilityLabel("Done selecting")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(colorScheme == .dark ? Color.saneAccent.opacity(0.1) : Color.saneAccent.opacity(0.05))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.saneAccent.opacity(0.3), lineWidth: 1)
-        )
-        .padding(.horizontal, 2)
     }
 
     // MARK: - Entries Section
@@ -399,7 +409,7 @@ struct ProfileDetailView: View {
                     }
                     Spacer()
 
-                    if !profile.entries.isEmpty, !isSelectionMode {
+                    if matchingCount > 0, !isSelectionMode {
                         Button {
                             if licenseService.isPro {
                                 isSelectionMode = true
@@ -423,8 +433,20 @@ struct ProfileDetailView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+                .frame(minHeight: 44)
 
                 CompactDivider()
+
+                if matchingCount == 0, !debouncedSearchText.isEmpty {
+                    Text("No entries match “\(debouncedSearchText)”")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 20)
+                }
 
                 if profile.hasPartialEntries, !debouncedSearchText.isEmpty {
                     HStack {

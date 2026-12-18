@@ -15,7 +15,7 @@ let saneUIDependency: Package.Dependency = {
         return .package(path: localSaneUIPath)
     }
 
-    return .package(url: "https://github.com/sane-apps/SaneUI.git", revision: "51ffb8b038f6092aa4dc81764e0b871f0bd9aa13")
+    return .package(url: "https://github.com/sane-apps/SaneUI.git", revision: "5def099cc3a14b5c45730db8e811f87184a452e9")
 }()
 
 let package = Package(

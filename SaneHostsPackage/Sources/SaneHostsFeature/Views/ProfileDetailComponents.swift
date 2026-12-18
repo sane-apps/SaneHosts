@@ -99,7 +99,7 @@ struct EntryRow: View {
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .help(comment)
-                    .frame(minWidth: 60, maxWidth: 150, alignment: .trailing)
+                    .frame(minWidth: 60, maxWidth: 360, alignment: .trailing)
             }
 
             if entry.isSystemEntry {
@@ -165,10 +165,12 @@ struct AddEntrySheet: View {
             if !isValid, !hostname.isEmpty {
                 HStack(spacing: 4) {
                     Image(systemName: SaneIcons.warning)
+                        .foregroundStyle(.orange)
                     Text("Invalid IP address or hostname")
                 }
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             HStack(spacing: 12) {
@@ -279,10 +281,12 @@ struct EditEntrySheet: View {
             if !isValid {
                 HStack(spacing: 4) {
                     Image(systemName: SaneIcons.warning)
+                        .foregroundStyle(.orange)
                     Text("Invalid IP address or hostname")
                 }
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             HStack(spacing: 12) {

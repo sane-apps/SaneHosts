@@ -39,7 +39,7 @@ struct MergeProfilesSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             ScrollView {
-                VStack(spacing: 8) {
+                VStack(spacing: 4) {
                     ForEach(store.profiles) { profile in
                         Button {
                             toggleSelection(profile)
@@ -61,8 +61,8 @@ struct MergeProfilesSheet: View {
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(.white)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
                             .background(
                                 RoundedRectangle(cornerRadius: 8)
                                     .fill(selectedProfiles.contains(profile.id) ? Color.purple.opacity(0.1) : Color.clear)
@@ -73,8 +73,14 @@ struct MergeProfilesSheet: View {
                         .accessibilityHint("\(profile.entryCount) entries")
                     }
                 }
+                .padding(4)
             }
+            // A framed list makes it clear that more profiles scroll inside it.
             .frame(height: 200)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.24), lineWidth: 1))
+            .padding(.horizontal, 2)
 
             CompactSection("New Profile Name", icon: "textformat", iconColor: .purple) {
                 TextField(suggestedName, text: $mergedName)
@@ -103,6 +109,7 @@ struct MergeProfilesSheet: View {
                 Text(error)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             HStack(spacing: 12) {

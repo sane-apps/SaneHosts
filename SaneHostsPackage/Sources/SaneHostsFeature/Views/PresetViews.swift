@@ -70,10 +70,10 @@ struct PresetDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 32) {
-                VStack(spacing: 16) {
+            VStack(spacing: 24) {
+                VStack(spacing: 12) {
                     Image(systemName: preset.icon)
-                        .font(.system(size: 64))
+                        .font(.system(size: 56))
                         .foregroundStyle(presetColor)
 
                     VStack(spacing: 6) {
@@ -87,7 +87,7 @@ struct PresetDetailView: View {
                             .foregroundColor(.white)
                     }
                 }
-                .padding(.top, 40)
+                .padding(.top, 28)
 
                 Text(preset.description)
                     .font(.body)
@@ -155,15 +155,16 @@ struct PresetDetailView: View {
                     }
                     .font(.headline)
                     .frame(maxWidth: 280)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 6)
                 }
                 .buttonStyle(SaneActionButtonStyle(prominent: true))
                 .disabled(isDownloading)
                 .accessibilityLabel(isDownloading ? "Downloading blocklists" : "Add \(preset.displayName)")
 
-                Spacer()
             }
             .padding(.horizontal, 40)
+            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity)
         }
     }
 }

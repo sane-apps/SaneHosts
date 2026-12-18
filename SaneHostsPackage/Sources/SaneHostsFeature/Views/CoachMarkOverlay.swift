@@ -60,26 +60,27 @@ public enum TutorialStep {
 
 public struct CoachMarkOverlay: View {
     @Bindable var tutorial: TutorialState
-    let windowFrame: CGRect
 
-    public init(tutorial: TutorialState, windowFrame: CGRect) {
+    public init(tutorial: TutorialState) {
         self.tutorial = tutorial
-        self.windowFrame = windowFrame
     }
 
     public var body: some View {
-        if tutorial.isActive && tutorial.currentStep != .none && tutorial.currentStep != .complete && currentHighlightFrame != .zero {
+        if tutorial.isActive && tutorial.currentStep != .none && tutorial.currentStep != .complete && currentGlobalFrame != .zero {
             GeometryReader { proxy in
+                // Measured against the overlay itself, which also covers the title bar.
+                // Measuring against the content below it put the spotlight one row too low.
+                let highlightFrame = Self.localFrame(currentGlobalFrame, in: proxy.frame(in: .global))
                 ZStack {
                     SpotlightBackground(
-                        highlightFrame: currentHighlightFrame,
+                        highlightFrame: highlightFrame,
                         cornerRadius: 12
                     )
 
                     CoachMarkTooltip(
                         step: tutorial.currentStep,
-                        highlightFrame: currentHighlightFrame,
-                        windowFrame: CGRect(origin: .zero, size: proxy.size),
+                        highlightFrame: highlightFrame,
+                        containerSize: proxy.size,
                         onNext: handleNext,
                         onSkip: { tutorial.skipTutorial() }
                     )
@@ -88,16 +89,16 @@ public struct CoachMarkOverlay: View {
             }
             .ignoresSafeArea()
             .transition(.opacity)
-            .animation(.easeIn(duration: 0.3), value: currentHighlightFrame)
+            .animation(.easeIn(duration: 0.3), value: currentGlobalFrame)
         }
     }
 
-    private var currentHighlightFrame: CGRect {
+    private var currentGlobalFrame: CGRect {
         switch tutorial.currentStep {
         case .essentialsReady:
-            return Self.localFrame(tutorial.essentialsProfileFrame, in: windowFrame)
+            return tutorial.essentialsProfileFrame
         case .activateProfile:
-            return Self.localFrame(tutorial.activateButtonFrame, in: windowFrame)
+            return tutorial.activateButtonFrame
         default:
             return .zero
         }
@@ -158,7 +159,7 @@ struct SpotlightBackground: View {
 struct CoachMarkTooltip: View {
     let step: TutorialStep
     let highlightFrame: CGRect
-    let windowFrame: CGRect
+    let containerSize: CGSize
     let onNext: () -> Void
     let onSkip: () -> Void
 
@@ -192,17 +193,19 @@ struct CoachMarkTooltip: View {
             }
         }
         .padding(20)
-        .frame(width: 320)
+        .frame(width: Self.width)
         .background(
             RoundedRectangle(cornerRadius: 14)
-                .fill(Color.black.opacity(0.92))
+                .fill(SanePalette.navy)
                 .shadow(color: .black.opacity(0.45), radius: 20, y: 10)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14)
                 .stroke(Color.white.opacity(0.2), lineWidth: 1)
         )
-        .position(tooltipPosition)
+        .padding(.leading, leadingInset)
+        .padding(fitsBelow ? .top : .bottom, fitsBelow ? highlightFrame.maxY + Self.gap : containerSize.height - highlightFrame.minY + Self.gap)
+        .frame(width: containerSize.width, height: containerSize.height, alignment: fitsBelow ? .topLeading : .bottomLeading)
     }
 
     private var titleForStep: String {
@@ -227,30 +230,16 @@ struct CoachMarkTooltip: View {
         }
     }
 
-    private var tooltipPosition: CGPoint {
-        guard highlightFrame != .zero else {
-            return CGPoint(x: windowFrame.midX, y: windowFrame.midY)
-        }
+    private static let gap: CGFloat = 20
+    private static let width: CGFloat = 320
 
-        // Position tooltip below the highlighted element
-        let tooltipWidth: CGFloat = 320
-        let tooltipHeight: CGFloat = 140
-        let padding: CGFloat = 20
+    /// Room for the tallest step; otherwise the tooltip goes above what it points at.
+    private var fitsBelow: Bool {
+        highlightFrame.maxY + Self.gap + 220 <= containerSize.height
+    }
 
-        var x = highlightFrame.midX
-        var y = highlightFrame.maxY + padding + tooltipHeight / 2
-
-        // Keep tooltip within window bounds
-        let minX = tooltipWidth / 2 + 20
-        let maxX = windowFrame.width - tooltipWidth / 2 - 20
-        x = min(max(x, minX), maxX)
-
-        // If tooltip would go off bottom, position it above
-        if y + tooltipHeight / 2 > windowFrame.height - 20 {
-            y = highlightFrame.minY - padding - tooltipHeight / 2
-        }
-
-        return CGPoint(x: x, y: y)
+    private var leadingInset: CGFloat {
+        min(max(highlightFrame.midX - Self.width / 2, 20), max(20, containerSize.width - Self.width - 20))
     }
 }
 

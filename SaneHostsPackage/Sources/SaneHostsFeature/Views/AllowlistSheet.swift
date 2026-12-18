@@ -60,6 +60,7 @@ struct AllowlistSheet: View {
                         .padding(10)
                         .background(colorScheme == .dark ? Color.white.opacity(0.08) : Color.white)
                         .cornerRadius(8)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.24), lineWidth: 1))
                         .focused($inputFocused)
                         .onSubmit(addInput)
                         .accessibilityLabel("Site to allow")

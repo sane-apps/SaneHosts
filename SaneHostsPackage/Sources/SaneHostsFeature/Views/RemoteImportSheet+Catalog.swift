@@ -147,7 +147,7 @@ extension RemoteImportSheet {
                     Image(systemName: category.icon)
                         .font(.body)
                         .foregroundStyle(categoryColor(category))
-                        .frame(width: 24)
+                        .frame(width: 24, height: 16)
 
                     Text(category.rawValue)
                         .fontWeight(.medium)
@@ -171,7 +171,7 @@ extension RemoteImportSheet {
                         .foregroundColor(.white)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+                .frame(height: 40) // the count badge must not make one row taller
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -194,6 +194,7 @@ extension RemoteImportSheet {
             RoundedRectangle(cornerRadius: 10)
                 .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .stroke(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.08), lineWidth: 1)
@@ -311,7 +312,7 @@ extension RemoteImportSheet {
                     Image(systemName: "link")
                         .font(.body)
                         .foregroundStyle(.blue)
-                        .frame(width: 24)
+                        .frame(width: 24, height: 16)
 
                     Text("Custom URL or File")
                         .fontWeight(.medium)
@@ -324,7 +325,7 @@ extension RemoteImportSheet {
                         .foregroundColor(.white)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 12)
+                .frame(height: 40)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -394,6 +395,7 @@ extension RemoteImportSheet {
             RoundedRectangle(cornerRadius: 10)
                 .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .stroke(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.08), lineWidth: 1)
