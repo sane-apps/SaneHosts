@@ -5,7 +5,27 @@
     <link>https://sanehosts.com/appcast.xml</link>
     <description>Most recent changes with links to updates.</description>
     <language>en</language>
-                                                                        <item>
+                                                                                <item>
+            <title>1.1.30</title>
+            <link>https://sanehosts.com/download</link>
+            <pubDate>Fri, 18 Dec 2026 17:04:44 -0500</pubDate>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description>
+                <![CDATA[
+                <h2>What's New</h2>
+                <ul>
+                <li>This update no longer sends anonymous usage counts. The welcome screen's privacy page now says so. Windows and settings have a tidier layout, the trial message shows in full, and Quit works while a window is open. SaneHosts also has a new, sharper app icon.</li>
+                </ul>
+                ]]>
+            </description>
+            <enclosure url="https://dist.sanehosts.com/updates/SaneHosts-1.1.30.zip"
+                       sparkle:version="1130"
+                       sparkle:shortVersionString="1.1.30"
+                       length="5730647"
+                       type="application/octet-stream"
+                       sparkle:edSignature="pSqbbJXUfnFdfUFH61/mnddBeQ4yQ93JDoKdyQ1D1PQE+5RUX3mBPhZ+NDjvqrZIHTUiFrBcaxq+hyH36uM0AQ=="/>
+        </item>
+<item>
             <title>1.1.29</title>
             <link>https://sanehosts.com/download</link>
             <pubDate>Tue, 15 Dec 2026 22:35:43 -0500</pubDate>
