@@ -50,7 +50,7 @@ struct MainViewGatePolicyTests {
         let appSource = try String(contentsOf: appRoot.appendingPathComponent("SaneHosts/SaneHostsApp.swift"))
 
         #expect(appSource.contains("Task { await store.activateProfile(profile) }"))
-        #expect(appSource.contains("if licenseService.hasExpiredProTrial {\n                            WindowActionStorage.shared.showMainWindow(using: openWindow)\n                        } else {\n                            Task { await store.activateProfile(profile) }\n                        }"))
+        #expect(appSource.contains("if licenseService.hasExpiredProTrial {\n                                WindowActionStorage.shared.showMainWindow(using: openWindow)\n                            } else {\n                                Task { await store.activateProfile(profile) }\n                            }"))
         #expect(appSource.contains("Protection is off. Buy once to turn it back on."))
         #expect(appSource.contains("TrialExpiryProtection.deactivateIfNeeded"))
     }

@@ -99,7 +99,8 @@ struct TrialCountdownCard: View {
             Text("Buy once before the trial ends or SaneHosts stops.")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true) // the sidebar list would cut it to one line
+                .lineLimit(2) // the sidebar sets a limit of one line, which cut this sentence
+                .fixedSize(horizontal: false, vertical: true)
 
             Button("Buy SaneHosts") {
                 action()

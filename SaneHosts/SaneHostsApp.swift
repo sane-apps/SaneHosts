@@ -753,20 +753,17 @@ struct MenuBarMenuContent: View {
 
             Section("Profiles") {
                 ForEach(store.profiles) { profile in
-                    Button {
-                        if licenseService.hasExpiredProTrial {
-                            WindowActionStorage.shared.showMainWindow(using: openWindow)
-                        } else {
-                            Task { await store.activateProfile(profile) }
-                        }
-                    } label: {
-                        HStack {
-                            if store.activeProfile?.id == profile.id {
-                                Image(systemName: "checkmark")
+                    // A toggle gets the menu's own tick; an image in the label is not drawn.
+                    Toggle(profile.name, isOn: Binding(
+                        get: { store.activeProfile?.id == profile.id },
+                        set: { _ in
+                            if licenseService.hasExpiredProTrial {
+                                WindowActionStorage.shared.showMainWindow(using: openWindow)
+                            } else {
+                                Task { await store.activateProfile(profile) }
                             }
-                            Text(profile.name)
                         }
-                    }
+                    ))
                 }
             }
 

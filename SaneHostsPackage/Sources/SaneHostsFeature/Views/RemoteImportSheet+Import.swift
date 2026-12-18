@@ -77,6 +77,7 @@ extension RemoteImportSheet {
     }
 
     var customURLStatus: String {
+        if error != nil { return "Not imported" }
         if chosenFileURL != nil { return "File ready to import" }
         return Self.isInsecureURL(customURL) ? "Use an https:// address" : "Custom URL ready to import"
     }
