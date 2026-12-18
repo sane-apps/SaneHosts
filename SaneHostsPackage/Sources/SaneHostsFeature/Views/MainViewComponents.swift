@@ -89,13 +89,17 @@ struct TrialCountdownCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: "clock.badge.checkmark")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+            HStack(spacing: 6) {
+                Image(systemName: "clock.badge.checkmark")
+                Text(title)
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
 
             Text("Buy once before the trial ends or SaneHosts stops.")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true) // the sidebar list would cut it to one line
 
             Button("Buy SaneHosts") {
                 action()
@@ -247,7 +251,7 @@ struct MultiSelectDetailView: View {
                             .padding(.vertical, 10)
 
                             if profile.id != profiles.last?.id {
-                                Divider().padding(.leading, 32)
+                                Divider().padding(.horizontal, 14)
                             }
                         }
                     }
@@ -275,7 +279,7 @@ struct MultiSelectDetailView: View {
                     HStack(spacing: 12) {
                         Button(action: onExport) {
                             HStack {
-                                Image(systemName: SaneIcons.export)
+                                Image(systemName: SaneIcons.export).frame(height: 16)
                                 Text("Export All")
                             }
                         }
@@ -284,7 +288,7 @@ struct MultiSelectDetailView: View {
 
                         Button(role: .destructive, action: onDelete) {
                             HStack {
-                                Image(systemName: SaneIcons.remove)
+                                Image(systemName: SaneIcons.remove).frame(height: 16)
                                 Text("Delete Selected")
                             }
                         }

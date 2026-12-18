@@ -357,12 +357,14 @@ extension RemoteImportSheet {
                             .padding(8)
                             .background(colorScheme == .dark ? Color.black.opacity(0.2) : Color.white)
                             .cornerRadius(6)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.24), lineWidth: 1))
                         } else {
-                            TextField("https://example.com/hosts.txt", text: $customURL)
+                            TextField("Custom blocklist URL", text: $customURL, prompt: Text(verbatim: "https://example.com/hosts.txt"))
                                 .textFieldStyle(.plain)
                                 .padding(8)
                                 .background(colorScheme == .dark ? Color.black.opacity(0.2) : Color.white)
                                 .cornerRadius(6)
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.24), lineWidth: 1))
                                 .accessibilityLabel("Custom blocklist URL")
                                 .accessibilityIdentifier("custom-blocklist-url")
                         }
@@ -375,7 +377,7 @@ extension RemoteImportSheet {
                         .accessibilityIdentifier("choose-blocklist-file")
                     }
 
-                    if customURL.lowercased().hasPrefix("http://") {
+                    if Self.isInsecureURL(customURL) {
                         HStack(spacing: 4) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.system(size: 13, weight: .semibold))

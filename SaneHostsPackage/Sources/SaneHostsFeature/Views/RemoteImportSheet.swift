@@ -69,12 +69,14 @@ struct RemoteImportSheet: View {
             }
         }
         .onChange(of: selectedSources) { _, newValue in
+            error = nil
             if !newValue.isEmpty, profileName.isEmpty || profileName == previousSuggestedName {
                 profileName = suggestedName
                 previousSuggestedName = suggestedName
             }
         }
         .onChange(of: customURL) { _, newValue in
+            error = nil
             if !newValue.isEmpty, profileName.isEmpty || profileName == previousSuggestedName {
                 profileName = suggestedName
                 previousSuggestedName = suggestedName

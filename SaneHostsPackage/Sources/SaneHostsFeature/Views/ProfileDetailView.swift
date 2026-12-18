@@ -291,7 +291,6 @@ struct ProfileDetailView: View {
             .help("Add a custom hosts entry to this profile")
             .accessibilityLabel("Add new host entry")
         }
-        .padding(.horizontal, 2) // same edges as CompactSection
     }
 
     // MARK: - Bulk Actions Bar
@@ -313,7 +312,6 @@ struct ProfileDetailView: View {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.saneAccent.opacity(0.3), lineWidth: 1)
         )
-        .padding(.horizontal, 2)
     }
 
     private var bulkActionsRow: some View {

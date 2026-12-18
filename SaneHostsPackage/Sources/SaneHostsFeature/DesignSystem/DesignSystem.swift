@@ -106,7 +106,6 @@ struct CompactSection<Content: View>: View {
                 x: 0,
                 y: 3
             )
-            .padding(.horizontal, 2)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -444,5 +443,26 @@ struct SheetHeader: View {
                 .foregroundColor(.white)
             Spacer(minLength: 0)
         }
+    }
+}
+
+// MARK: - Sheet Error Row
+
+/// One look for every error inside a sheet: full width, so the message is never cut.
+struct SheetErrorRow: View {
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

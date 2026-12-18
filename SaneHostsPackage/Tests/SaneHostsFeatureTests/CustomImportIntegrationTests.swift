@@ -84,4 +84,13 @@ final class CustomImportIntegrationTests: XCTestCase {
             XCTFail("Expected fileTooLarge, got \(error)")
         }
     }
+
+    @MainActor
+    func testImportSheetNeverOffersAnHTTPListTheImporterRefuses() {
+        XCTAssertTrue(RemoteImportSheet.isInsecureURL("http://example.com/hosts"))
+        XCTAssertTrue(RemoteImportSheet.isInsecureURL("  HTTP://example.com/hosts"))
+        XCTAssertFalse(RemoteImportSheet.isInsecureURL("https://example.com/hosts"))
+        XCTAssertFalse(RemoteImportSheet.isInsecureURL("file:///tmp/hosts.txt"))
+        XCTAssertFalse(RemoteImportSheet.isInsecureURL(""))
+    }
 }

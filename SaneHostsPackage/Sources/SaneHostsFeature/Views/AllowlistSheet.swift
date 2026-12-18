@@ -71,10 +71,7 @@ struct AllowlistSheet: View {
                 }
 
                 if let inputError {
-                    Text(inputError)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+                    SheetErrorRow(message: inputError)
                 }
             }
 

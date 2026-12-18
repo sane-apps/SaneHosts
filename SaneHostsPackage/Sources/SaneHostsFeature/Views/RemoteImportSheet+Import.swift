@@ -23,13 +23,17 @@ extension RemoteImportSheet {
                 }
             }
 
+            if let error {
+                SheetErrorRow(message: error)
+            }
+
             HStack {
                 if selectedSources.isEmpty, customURL.isEmpty {
                     Text("Select blocklists to import")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.white)
                 } else if !customURL.isEmpty {
-                    Text(chosenFileURL == nil ? "Custom URL ready to import" : "File ready to import")
+                    Text(customURLStatus)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.white)
                 } else if selectedSources.count == 1 {
@@ -50,13 +54,6 @@ extension RemoteImportSheet {
 
                 Spacer()
 
-                if let error {
-                    Text(error)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .lineLimit(2)
-                }
-
                 Button("Cancel") {
                     cancelImport()
                     dismiss()
@@ -69,9 +66,19 @@ extension RemoteImportSheet {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(SaneActionButtonStyle(prominent: true))
-                .disabled(selectedSources.isEmpty && customURL.isEmpty)
+                .disabled((selectedSources.isEmpty && customURL.isEmpty) || Self.isInsecureURL(customURL))
             }
         }
+    }
+
+    /// The importer refuses http:// lists, so the sheet must not offer to import one.
+    nonisolated static func isInsecureURL(_ url: String) -> Bool {
+        url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://")
+    }
+
+    var customURLStatus: String {
+        if chosenFileURL != nil { return "File ready to import" }
+        return Self.isInsecureURL(customURL) ? "Use an https:// address" : "Custom URL ready to import"
     }
 
     var importButtonTitle: String {

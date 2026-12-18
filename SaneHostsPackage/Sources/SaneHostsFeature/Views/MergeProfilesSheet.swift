@@ -76,11 +76,10 @@ struct MergeProfilesSheet: View {
                 .padding(4)
             }
             // A framed list makes it clear that more profiles scroll inside it.
-            .frame(height: 200)
+            .frame(height: 216)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.24), lineWidth: 1))
-            .padding(.horizontal, 2)
 
             CompactSection("New Profile Name", icon: "textformat", iconColor: .purple) {
                 TextField(suggestedName, text: $mergedName)
@@ -106,10 +105,7 @@ struct MergeProfilesSheet: View {
             }
 
             if let error {
-                Text(error)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                SheetErrorRow(message: error)
             }
 
             HStack(spacing: 12) {
