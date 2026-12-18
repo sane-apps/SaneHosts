@@ -61,7 +61,7 @@ struct RemoteImportSheet: View {
             footer
                 .padding(20)
         }
-        .frame(width: 520, height: 600)
+        .frame(width: 520, height: 560)
         .background(SaneGradientBackground())
         .overlay {
             if isImporting {

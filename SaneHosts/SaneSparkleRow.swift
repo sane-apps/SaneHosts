@@ -78,7 +78,8 @@
                     Text("Weekly").tag(SaneSparkleCheckFrequency.weekly)
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 170)
+                .labelsHidden()
+                .fixedSize()
                 .disabled(!isAvailable || !automaticallyChecks)
             }
             .help("Choose how often automatic update checks run")

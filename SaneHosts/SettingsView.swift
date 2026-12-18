@@ -20,7 +20,7 @@ enum SaneHostsSettingsTab: String, SaneSettingsTab {
 
     var iconColor: Color {
         switch self {
-        case .general: .secondary
+        case .general: SaneSettingsIconSemantic.general.color
         case .license: .yellow
         case .about: .blue
         }
@@ -74,83 +74,77 @@ struct GeneralSettingsTab: View {
     #endif
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                CompactSection("Startup", icon: "power", iconColor: .orange) {
-                    SaneLoginItemToggle()
-                    CompactDivider()
-                    SaneDockIconToggle(showDockIcon: showDockIconBinding)
-                    CompactDivider()
-                    Text("If you hide the Dock icon, SaneHosts stays available from the menu bar.")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                }
-
-                CompactSection("Blocklists", icon: "shield.lefthalf.filled", iconColor: .green) {
-                    CompactToggle(label: "Update lists every week", isOn: $autoUpdateLists)
-
-                    CompactDivider()
-
-                    Text(listCheckDescription)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                }
-
-                CompactSection("Protection Lock", icon: "lock.fill", iconColor: .orange) {
-                    CompactToggle(label: "Require Touch ID to change protection", isOn: protectionLockBinding)
-
-                    CompactDivider()
-
-                    Text("Turning protection off, switching profiles, editing the active profile and changing Allowed Sites ask for Touch ID or your Mac password. Turning this lock off asks too. List updates still run.")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                }
-
-                #if !SETAPP
-                    CompactSection("Software Updates", icon: "arrow.triangle.2.circlepath", iconColor: .saneAccent) {
-                        SaneSparkleRow(
-                            automaticallyChecks: Binding(
-                                get: { automaticallyChecksForUpdates },
-                                set: { newValue in
-                                    automaticallyChecksForUpdates = newValue
-                                    updater?.automaticallyChecksForUpdates = newValue
-                                }
-                            ),
-                            checkFrequency: Binding(
-                                get: { updateCheckFrequency },
-                                set: { newValue in
-                                    updateCheckFrequency = newValue
-                                    updater?.updateCheckInterval = newValue.interval
-                                }
-                            ),
-                            isAvailable: updateEligibility.canUseInAppUpdates && updater != nil,
-                            unavailableStatus: updateEligibility.userFacingStatus,
-                            onCheckNow: {
-                                guard updateEligibility.canUseInAppUpdates, let updater else {
-                                    NSSound.beep()
-                                    return
-                                }
-                                updater.checkForUpdates()
-                            }
-                        )
-                    }
-                #endif
+        SaneSettingsPage {
+            CompactSection("Startup", icon: "power", iconColor: .orange) {
+                SaneLoginItemToggle()
+                CompactDivider()
+                SaneDockIconToggle(showDockIcon: showDockIconBinding)
+                CompactDivider()
+                Text("If you hide the Dock icon, SaneHosts stays available from the menu bar.")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+
+            CompactSection("Blocklists", icon: "shield.lefthalf.filled", iconColor: .green) {
+                CompactToggle(label: "Update lists every week", isOn: $autoUpdateLists)
+
+                CompactDivider()
+
+                Text(listCheckDescription)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
+
+            CompactSection("Protection Lock", icon: "lock.fill", iconColor: .orange) {
+                CompactToggle(label: "Require Touch ID to change protection", isOn: protectionLockBinding)
+
+                CompactDivider()
+
+                Text("Turning protection off, switching profiles, editing the active profile and changing Allowed Sites ask for Touch ID or your Mac password. Turning this lock off asks too. List updates still run.")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
+
+            #if !SETAPP
+                CompactSection("Software Updates", icon: "arrow.triangle.2.circlepath", iconColor: .saneAccent) {
+                    SaneSparkleRow(
+                        automaticallyChecks: Binding(
+                            get: { automaticallyChecksForUpdates },
+                            set: { newValue in
+                                automaticallyChecksForUpdates = newValue
+                                updater?.automaticallyChecksForUpdates = newValue
+                            }
+                        ),
+                        checkFrequency: Binding(
+                            get: { updateCheckFrequency },
+                            set: { newValue in
+                                updateCheckFrequency = newValue
+                                updater?.updateCheckInterval = newValue.interval
+                            }
+                        ),
+                        isAvailable: updateEligibility.canUseInAppUpdates && updater != nil,
+                        unavailableStatus: updateEligibility.userFacingStatus,
+                        onCheckNow: {
+                            guard updateEligibility.canUseInAppUpdates, let updater else {
+                                NSSound.beep()
+                                return
+                            }
+                            updater.checkForUpdates()
+                        }
+                    )
+                }
+            #endif
         }
         .onAppear {
             lastListCheck = BlocklistAutoUpdater.lastCheck()
@@ -195,14 +189,8 @@ private struct LicenseSettingsTabContent: View {
     var licenseService: LicenseService
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                LicenseSettingsView(licenseService: licenseService, style: .panel)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 460, alignment: .leading)
+        SaneSettingsPage {
+            LicenseSettingsView(licenseService: licenseService, style: .panel)
         }
     }
 }

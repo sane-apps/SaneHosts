@@ -294,6 +294,8 @@ struct SaneHostsApp: App {
                         .modifier(SettingsActionCapture())
                         .modifier(WindowActionCapture())
                         .saneWindowContentSize(CGSize(width: 900, height: 650), hugging: false)
+                        // SwiftUI resets the window's own minimum, so state it on the content too.
+                        .frame(minWidth: 860, minHeight: 620)
                         .onAppear {
                             // LicenseGateView locks the close control asynchronously.
                             // Restore it after normal content wins the next main-loop turn.
@@ -328,6 +330,7 @@ struct SaneHostsApp: App {
         }
         .defaultSize(width: 900, height: 650)
         .windowStyle(.automatic)
+        .windowToolbarStyle(.unifiedCompact)
         .commands {
             #if SETAPP
                 SaneHostsAppCommands()

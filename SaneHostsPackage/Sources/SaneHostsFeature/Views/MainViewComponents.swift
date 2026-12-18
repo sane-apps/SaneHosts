@@ -49,7 +49,7 @@ struct QuickActionButton: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 if isPro == false {
                     ProLockBadge()
@@ -124,8 +124,7 @@ struct ProfileRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            // Semantic color based on source type (remote=accent, merged=indigo, local=gray)
-            ProfileColorDot(color: profile.source.semanticColor)
+            ProfileColorDot(color: profile.colorTag)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -201,111 +200,109 @@ struct MultiSelectDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 32) {
-            VStack(spacing: 12) {
-                Image(systemName: "square.stack.3d.up.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.blue)
+        ScrollView {
+            VStack(spacing: 28) {
+                VStack(spacing: 12) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.system(size: 56))
+                        .foregroundStyle(.blue)
 
-                Text("\(profiles.count) Profiles Selected")
-                    .font(.title2)
-                    .fontWeight(.semibold)
+                    Text("\(profiles.count) Profiles Selected")
+                        .font(.title2)
+                        .fontWeight(.semibold)
+                        .foregroundColor(.white)
 
-                Text(totalEntriesSummary)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white)
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Selected")
-                    .font(.system(size: 13, weight: .semibold))
-                    .fontWeight(.medium)
-                    .foregroundColor(.white)
-                    .padding(.leading, 4)
-
-                VStack(spacing: 0) {
-                    ForEach(profiles) { profile in
-                        HStack(spacing: 10) {
-                            ProfileColorDot(color: profile.source.semanticColor)
-
-                            Text(profile.name)
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-
-                            Spacer()
-
-                            if profile.isActive {
-                                StatusBadge("Active", color: .saneSuccess, icon: SaneIcons.success)
-                            }
-
-                            Text(profile.entryCount.formatted(.number.notation(.compactName)))
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.white)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-
-                        if profile.id != profiles.last?.id {
-                            Divider().padding(.leading, 32)
-                        }
-                    }
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.08), lineWidth: 1)
-                )
-            }
-            .frame(maxWidth: 400)
-
-            VStack(spacing: 12) {
-                Button(action: onMerge) {
-                    HStack {
-                        Image(systemName: "arrow.triangle.merge")
-                        Text("Merge into New Profile")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SaneActionButtonStyle(prominent: true))
-                .accessibilityLabel("Merge into new profile")
-
-                HStack(spacing: 12) {
-                    Button(action: onExport) {
-                        HStack {
-                            Image(systemName: SaneIcons.export)
-                            Text("Export All")
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(SaneActionButtonStyle())
-                    .accessibilityLabel("Export all selected profiles")
-                }
-
-                Button(role: .destructive, action: onDelete) {
-                    HStack {
-                        Image(systemName: SaneIcons.remove)
-                        Text("Delete Selected")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SaneActionButtonStyle(destructive: true))
-                .disabled(hasActiveProfile)
-                .accessibilityLabel("Delete selected profiles")
-
-                if hasActiveProfile {
-                    Text("Cannot delete active profiles")
+                    Text(totalEntriesSummary)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.white)
                 }
-            }
-            .frame(maxWidth: 300)
 
-            Spacer()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Selected")
+                        .font(.system(size: 13, weight: .semibold))
+                        .fontWeight(.medium)
+                        .foregroundColor(.white)
+                        .padding(.leading, 4)
+
+                    VStack(spacing: 0) {
+                        ForEach(profiles) { profile in
+                            HStack(spacing: 10) {
+                                ProfileColorDot(color: profile.colorTag)
+
+                                Text(profile.name)
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+
+                                Spacer()
+
+                                if profile.isActive {
+                                    StatusBadge("Active", color: .saneSuccess, icon: SaneIcons.success)
+                                }
+
+                                Text(profile.entryCount.formatted(.number.notation(.compactName)))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+
+                            if profile.id != profiles.last?.id {
+                                Divider().padding(.leading, 32)
+                            }
+                        }
+                    }
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.08), lineWidth: 1)
+                    )
+                }
+                .frame(maxWidth: 400)
+
+                VStack(spacing: 12) {
+                    Button(action: onMerge) {
+                        HStack {
+                            Image(systemName: "arrow.triangle.merge")
+                            Text("Merge into New Profile")
+                        }
+                    }
+                    .buttonStyle(SaneActionButtonStyle(prominent: true))
+                    .accessibilityLabel("Merge into new profile")
+
+                    HStack(spacing: 12) {
+                        Button(action: onExport) {
+                            HStack {
+                                Image(systemName: SaneIcons.export)
+                                Text("Export All")
+                            }
+                        }
+                        .buttonStyle(SaneActionButtonStyle())
+                        .accessibilityLabel("Export all selected profiles")
+
+                        Button(role: .destructive, action: onDelete) {
+                            HStack {
+                                Image(systemName: SaneIcons.remove)
+                                Text("Delete Selected")
+                            }
+                        }
+                        .buttonStyle(SaneActionButtonStyle(destructive: true))
+                        .disabled(hasActiveProfile)
+                        .accessibilityLabel("Delete selected profiles")
+                    }
+
+                    if hasActiveProfile {
+                        Text("Cannot delete active profiles")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(.white)
+                    }
+                }
+            }
+            .padding(40)
+            .frame(maxWidth: .infinity)
         }
-        .padding(40)
     }
 
     private var totalEntriesSummary: String {

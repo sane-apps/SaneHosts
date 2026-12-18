@@ -50,6 +50,12 @@ struct ProfileDetailView: View {
             .padding(20)
         }
         .searchable(text: $searchText, prompt: "Filter entries")
+        .toolbar {
+            // Keeps the filter field at the right edge instead of floating mid-bar.
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible)
+            }
+        }
         .onChange(of: searchText) { _, newValue in
             searchDebounceTask?.cancel()
             if newValue.isEmpty {
@@ -139,7 +145,7 @@ struct ProfileDetailView: View {
                         .accessibilityHint("Double-tap to activate this profile")
                     }
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 10)
 
                 if profile.isActive {
@@ -153,7 +159,7 @@ struct ProfileDetailView: View {
                     .font(.callout)
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .accessibilityElement(children: .combine)
                 }
@@ -168,7 +174,7 @@ struct ProfileDetailView: View {
                 CompactDivider()
 
                 CompactRow("Modified", icon: "clock", iconColor: .saneAccent) {
-                    Text(profile.modifiedAt, style: .relative)
+                    Text("\(profile.modifiedAt, style: .relative) ago")
                         .foregroundColor(.white)
                 }
 
@@ -194,11 +200,12 @@ struct ProfileDetailView: View {
 
     private var listsRow: some View {
         let lastUpdated = BlocklistUpdater.lastUpdated(profile)
-        return HStack(spacing: 8) {
-            Image(systemName: isUpdatingLists ? "arrow.triangle.2.circlepath" : freshnessIcon(for: lastUpdated))
+        let freshness = lastUpdated.map { ListFreshness(updated: $0) }
+        return HStack(spacing: 10) {
+            Image(systemName: isUpdatingLists ? "arrow.triangle.2.circlepath" : freshness?.icon ?? "exclamationmark.circle")
                 .font(.body)
-                .foregroundStyle(isUpdatingLists ? Color.saneAccent : freshnessColor(for: lastUpdated))
-                .frame(width: 20)
+                .foregroundStyle(isUpdatingLists ? Color.saneAccent : freshness?.color ?? .orange)
+                .frame(width: 24)
             Text("Lists")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
@@ -231,34 +238,8 @@ struct ProfileDetailView: View {
             .help("Download the latest version of this profile’s blocklists")
             .accessibilityLabel("Update lists now")
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
-    }
-
-    // MARK: - Freshness
-
-    private func freshnessIcon(for date: Date?) -> String {
-        guard let date else { return "exclamationmark.circle" }
-        let hours = Date().timeIntervalSince(date) / 3600
-        if hours < 24 {
-            return "checkmark.circle"
-        }
-        if hours < 168 {
-            return "clock"
-        } // 7 days
-        return "exclamationmark.triangle"
-    }
-
-    private func freshnessColor(for date: Date?) -> Color {
-        guard let date else { return .orange }
-        let hours = Date().timeIntervalSince(date) / 3600
-        if hours < 24 {
-            return .blue
-        } // Fresh - use blue to differentiate from Active green
-        if hours < 168 {
-            return .saneAccent
-        } // 7 days
-        return .orange
     }
 
     private var sourceIcon: String {
@@ -303,30 +284,13 @@ struct ProfileDetailView: View {
             Button {
                 showingAddEntry = true
             } label: {
-                VStack(spacing: 8) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(.orange)
-                    Text("Add Entry")
-                        .font(.system(size: 13, weight: .semibold))
-                        .fontWeight(.medium)
-                        .foregroundColor(.white)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(colorScheme == .dark ? Color.orange.opacity(0.3) : Color.orange.opacity(0.2), lineWidth: 1)
-                )
+                StatCard(title: "Add Entry", value: nil, icon: "plus.circle.fill", color: .orange)
             }
             .buttonStyle(.plain)
             .help("Add a custom hosts entry to this profile")
             .accessibilityLabel("Add new host entry")
         }
+        .padding(.horizontal, 2) // same edges as CompactSection
     }
 
     // MARK: - Bulk Actions Bar
@@ -406,6 +370,7 @@ struct ProfileDetailView: View {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.saneAccent.opacity(0.3), lineWidth: 1)
         )
+        .padding(.horizontal, 2)
     }
 
     // MARK: - Entries Section
@@ -447,7 +412,7 @@ struct ProfileDetailView: View {
                                 if !licenseService.isPro {
                                     Image(systemName: "lock.fill")
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(.teal)
+                                        .foregroundStyle(.white)
                                 }
                             }
                         }
@@ -456,7 +421,7 @@ struct ProfileDetailView: View {
                         .accessibilityLabel(licenseService.isPro ? "Enter selection mode" : "Bulk operations — paid feature")
                     }
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
 
                 CompactDivider()

@@ -7,6 +7,11 @@ extension MainView {
     // MARK: - Selection Actions
 
     func selectAllProfiles() {
+        // ⌘A belongs to the text field while someone is typing in one.
+        if let text = NSApp.keyWindow?.firstResponder as? NSTextView {
+            text.selectAll(nil)
+            return
+        }
         selectedProfileIDs = Set(store.profiles.map(\.id))
     }
 
@@ -74,6 +79,7 @@ extension MainView {
                 HStack(spacing: 6) {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 18)
                     Text("QUICK ACTIONS")
                         .font(.system(size: 13, weight: .bold))
                 }
@@ -145,6 +151,7 @@ extension MainView {
                 HStack(spacing: 6) {
                     Image(systemName: ProFeature.sectionIcon(isPro: licenseService.isPro))
                         .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 18)
                     Text("ADVANCED TOOLS")
                         .font(.system(size: 13, weight: .bold))
                 }
@@ -175,6 +182,7 @@ extension MainView {
                 HStack(spacing: 6) {
                     Image(systemName: SaneIcons.profiles)
                         .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 18)
                     Text("PROFILES")
                         .font(.system(size: 13, weight: .bold))
                 }
@@ -217,6 +225,7 @@ extension MainView {
                     HStack(spacing: 6) {
                         Image(systemName: "shield.checkered")
                             .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 18)
                         Text("PROTECTION LEVELS")
                             .font(.system(size: 13, weight: .bold))
                     }
@@ -280,6 +289,7 @@ extension MainView {
                 onDeactivate: { deactivateProfile() },
                 licenseService: licenseService
             )
+            .id(profile.id) // each profile opens at the top, with its own selection and filter
         } else {
             SaneEmptyState(
                 icon: SaneIcons.hosts,

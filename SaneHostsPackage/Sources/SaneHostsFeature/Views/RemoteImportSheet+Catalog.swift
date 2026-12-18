@@ -87,6 +87,7 @@ extension RemoteImportSheet {
                 Text("Import Blocklists")
                     .font(.title2)
                     .fontWeight(.semibold)
+                    .foregroundColor(.white)
                 Spacer()
 
                 if isCheckingURLs {
@@ -180,7 +181,7 @@ extension RemoteImportSheet {
             if isExpanded {
                 VStack(spacing: 0) {
                     ForEach(sources) { source in
-                        blocklistRow(source)
+                        blocklistRow(source, showsRecommended: category != .recommended)
                         if source.id != sources.last?.id {
                             Divider().padding(.leading, 44)
                         }
@@ -199,7 +200,7 @@ extension RemoteImportSheet {
         )
     }
 
-    func blocklistRow(_ source: BlocklistSource) -> some View {
+    func blocklistRow(_ source: BlocklistSource, showsRecommended: Bool) -> some View {
         let isSelected = selectedSources.contains(source.id)
         let status = urlStatus[source.id]
         let isUnavailable = if case .unavailable = status {
@@ -229,7 +230,7 @@ extension RemoteImportSheet {
                             .fontWeight(.medium)
                             .foregroundColor(.white)
 
-                        if source.isRecommended, !isUnavailable {
+                        if showsRecommended, source.isRecommended, !isUnavailable {
                             Text("Recommended")
                                 .font(.system(size: 13, weight: .semibold))
                                 .fontWeight(.semibold)
@@ -280,6 +281,7 @@ extension RemoteImportSheet {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.green)
+                .help("This list is online and ready to import")
         case let .unavailable(code):
             HStack(spacing: 4) {
                 Image(systemName: "exclamationmark.triangle.fill")

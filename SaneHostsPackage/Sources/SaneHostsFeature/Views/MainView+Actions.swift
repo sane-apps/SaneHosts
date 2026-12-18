@@ -182,6 +182,11 @@ extension MainView {
     // MARK: - Multi-Select Actions
 
     func deleteWithConfirmation() {
+        // ⌘⌫ belongs to the text field while someone is typing in one.
+        if let text = NSApp.keyWindow?.firstResponder as? NSTextView {
+            text.deleteToBeginningOfLine(nil)
+            return
+        }
         guard !selectedProfileIDs.isEmpty else { return }
         let deletableCount = selectedProfiles.filter { !$0.isActive }.count
         if deletableCount == 0 {

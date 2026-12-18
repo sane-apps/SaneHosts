@@ -22,14 +22,7 @@ struct AllowlistSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.title2)
-                    .foregroundStyle(.green)
-                Text("Allowed Sites")
-                    .font(.headline)
-                    .foregroundColor(.white)
-            }
+            SheetHeader(title: "Allowed Sites", icon: "checkmark.shield.fill", color: .green)
 
             Text("Sites here are never blocked, even when a list includes them. Each site also covers its subdomains.")
                 .font(.system(size: 13, weight: .medium))

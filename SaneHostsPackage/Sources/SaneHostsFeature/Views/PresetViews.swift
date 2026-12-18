@@ -80,6 +80,7 @@ struct PresetDetailView: View {
                         Text(preset.displayName)
                             .font(.largeTitle)
                             .fontWeight(.bold)
+                            .foregroundColor(.white)
 
                         Text(preset.tagline)
                             .font(.title3)

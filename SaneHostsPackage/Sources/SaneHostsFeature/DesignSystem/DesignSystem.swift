@@ -211,6 +211,7 @@ struct StatusBadge: View {
                 .font(.system(size: 13, weight: .semibold))
         }
         .padding(.horizontal, 8)
+        .fixedSize()
         .padding(.vertical, 3)
         .background(color.opacity(0.28))
         .foregroundColor(.white)
@@ -256,7 +257,8 @@ struct IPAddressText: View {
             .font(.system(.body, design: .monospaced))
             .foregroundColor(.white)
             .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
+            .truncationMode(.middle)
+            .help(address)
     }
 }
 
@@ -271,6 +273,8 @@ struct HostnameText: View {
         Text(hostname)
             .fontWeight(isPrimary ? .medium : .regular)
             .foregroundColor(.white)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 }
 
@@ -417,6 +421,27 @@ public extension ProfileColor {
             return .purple
         case .pink:
             return .pink
+        }
+    }
+}
+
+// MARK: - Sheet Header
+
+/// One title row for every sheet: icon and title on the left, like the buttons sit on the right.
+struct SheetHeader: View {
+    let title: String
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundStyle(color)
+            Text(title)
+                .font(.headline)
+                .foregroundColor(.white)
+            Spacer(minLength: 0)
         }
     }
 }

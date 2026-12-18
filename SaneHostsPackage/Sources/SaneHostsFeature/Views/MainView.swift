@@ -53,6 +53,7 @@ public enum ProtectionUXCopy {
     public static func authenticationRequirement(locked: Bool) -> String {
         locked ? lockedRequirement : authenticationRequirement
     }
+
     public static let deactivationImpact = "Turning it off removes this profile’s rules while leaving standard hosts entries."
     public static let quickDeactivationImpact = "Removes profile rules; keeps standard hosts entries"
 }
@@ -126,7 +127,7 @@ public struct MainView: View {
     public var body: some View {
         NavigationSplitView {
             sidebar
-                .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 350)
+                .navigationSplitViewColumnWidth(min: 280, ideal: 300, max: 360)
         } detail: {
             ZStack {
                 SaneGradientBackground()
@@ -168,6 +169,7 @@ public struct MainView: View {
                         .foregroundStyle(.green)
                     Text("Protection Active")
                         .font(.headline)
+                        .foregroundColor(.white)
                 }
                 .padding(24)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))

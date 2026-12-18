@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 @testable import SaneHostsFeature
+import SwiftUI
 import Testing
 
 @Suite("MainView Gate Policy Tests")
@@ -125,6 +126,7 @@ struct MainViewGatePolicyTests {
         #expect(appSource.contains(".sheet(isPresented: welcomeGatePresentation)"))
         #expect(appSource.contains("isCustomerUIFixture ? true : !hideDockIcon"))
         #expect(appSource.contains(".saneWindowContentSize(CGSize(width: 900, height: 650), hugging: false)"))
+        #expect(appSource.contains(".frame(minWidth: 860, minHeight: 620)"))
         #expect(!executorSource.contains("system!('/usr/bin/defaults', 'write'"))
     }
 
@@ -331,20 +333,47 @@ struct HostsWriteAuthPolicyTests {
 }
 
 @Suite("Entry Row Layout Policy Tests")
+@MainActor
 struct EntryRowLayoutPolicyTests {
-    @Test("IPv4 addresses stay on one line in the entry table")
-    func ipAddressesStayOnOneLine() throws {
-        let testURL = URL(fileURLWithPath: #filePath)
-        let packageRoot = testURL
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let designSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/DesignSystem/DesignSystem.swift"))
-        let detailSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Views/ProfileDetailComponents.swift"))
+    private func height(_ view: some View, width: CGFloat) -> CGFloat {
+        NSHostingController(rootView: view.frame(width: width)).sizeThatFits(in: CGSize(width: width, height: 1000)).height
+    }
 
-        #expect(designSource.contains(".lineLimit(1)"))
-        #expect(designSource.contains(".fixedSize(horizontal: true, vertical: false)"))
-        #expect(detailSource.contains(".frame(width: 140, alignment: .leading)"))
+    @Test("An address always fits in its own column, so it never runs under the hostname")
+    func addressesFitTheirColumn() {
+        for address in ["0.0.0.0", "255.255.255.255", "2001:db8:85a3::8a2e:370:7334"] {
+            let text = NSHostingController(rootView: IPAddressText(address: address, isEnabled: true))
+                .sizeThatFits(in: CGSize(width: 1000, height: 100)).width
+            #expect(text <= EntryRowLayout.addressWidth(for: address), "\(address) needs \(text)")
+        }
+    }
+
+    @Test("A long hostname or note stays on one line instead of breaking mid-word")
+    func longHostnamesStayOnOneLine() {
+        let short = HostEntry(ipAddress: "0.0.0.0", hostnames: ["a.com"])
+        let long = HostEntry(
+            ipAddress: "192.168.1.20",
+            hostnames: ["staging-server.internal.region-eu-west-1.example-company.com"],
+            comment: "Staging server for the design team"
+        )
+        #expect(height(EntryRow(entry: long) {}, width: 470) == height(EntryRow(entry: short) {}, width: 470))
+    }
+
+    @Test("The Add Entry card is as tall as the number cards beside it")
+    func addEntryCardMatchesNumberCards() {
+        let number = StatCard(title: "Total", value: "242K", icon: SaneIcons.hosts, color: .blue)
+        let action = StatCard(title: "Add Entry", value: nil, icon: "plus.circle.fill", color: .orange)
+        #expect(height(number, width: 130) == height(action, width: 130))
+    }
+
+    @Test("Lists that keep to the weekly update never show an age warning")
+    func freshnessFollowsTheWeeklyUpdate() {
+        let now = Date()
+        func age(_ days: Double) -> ListFreshness { ListFreshness(updated: now.addingTimeInterval(-days * 86400), now: now) }
+        #expect(age(1) == .fresh)
+        #expect(age(7) == .fresh)
+        #expect(age(10) == .aging)
+        #expect(age(30) == .stale)
     }
 }
 

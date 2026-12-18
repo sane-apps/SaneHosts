@@ -16,24 +16,18 @@ struct NewProfileSheet: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            HStack {
-                Image(systemName: SaneIcons.add)
-                    .font(.title2)
-                    .foregroundStyle(.blue)
-                Text("New Profile")
-                    .font(.headline)
-            }
+            SheetHeader(title: "New Profile", icon: SaneIcons.add, color: .blue)
 
             VStack(spacing: 16) {
                 CompactSection("Profile Name", icon: "textformat", iconColor: .blue) {
                     TextField("My Profile", text: $name)
                         .textFieldStyle(.plain)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                 }
 
                 CompactSection("Color Tag", icon: "paintpalette", iconColor: .purple) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 0) {
                         ForEach(ProfileColor.allCases, id: \.self) { color in
                             Button {
                                 selectedColor = color
@@ -50,16 +44,18 @@ struct NewProfileSheet: View {
                                     }
                             }
                             .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity)
                             .accessibilityLabel("Select \(color.rawValue) color")
                             .accessibilityAddTraits(selectedColor == color ? .isSelected : [])
                         }
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                 }
             }
 
             HStack(spacing: 12) {
+                Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
@@ -99,13 +95,7 @@ struct TemplatePickerSheet: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            HStack {
-                Image(systemName: "doc.badge.plus")
-                    .font(.title2)
-                    .foregroundStyle(.blue)
-                Text("Create from Template")
-                    .font(.headline)
-            }
+            SheetHeader(title: "Create from Template", icon: "doc.badge.plus", color: .blue)
 
             VStack(spacing: 12) {
                 ForEach(ProfileTemplate.allCases, id: \.name) { template in
@@ -126,9 +116,10 @@ struct TemplatePickerSheet: View {
             .keyboardShortcut(.cancelAction)
             .buttonStyle(SaneActionButtonStyle())
             .accessibilityLabel("Cancel template selection")
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(24)
-        .frame(width: 420)
+        .frame(width: 460)
         .background(SaneGradientBackground())
     }
 }

@@ -5,7 +5,8 @@ import SwiftUI
 
 struct StatCard: View {
     let title: String
-    let value: String
+    /// Nil for an action card: the icon stands alone at the same height.
+    let value: String?
     let icon: String
     let color: Color
 
@@ -17,11 +18,14 @@ struct StatCard: View {
                 Image(systemName: icon)
                     .font(.title3)
                     .foregroundStyle(color)
-                Text(value)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
+                if let value {
+                    Text(value)
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                }
             }
+            .frame(minHeight: 22)
 
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
@@ -39,11 +43,18 @@ struct StatCard: View {
                 .stroke(colorScheme == .dark ? color.opacity(0.3) : color.opacity(0.2), lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
+        .accessibilityLabel(value.map { "\(title): \($0)" } ?? title)
     }
 }
 
 // MARK: - Entry Row
+
+enum EntryRowLayout {
+    /// IPv4 addresses share one column. IPv6 gets a wider one so it never runs under the hostname.
+    static func addressWidth(for address: String) -> CGFloat {
+        address.count <= 17 ? 140 : 226
+    }
+}
 
 struct EntryRow: View {
     let entry: HostEntry
@@ -64,7 +75,7 @@ struct EntryRow: View {
             }
 
             IPAddressText(address: entry.ipAddress, isEnabled: entry.isEnabled)
-                .frame(width: 140, alignment: .leading)
+                .frame(width: EntryRowLayout.addressWidth(for: entry.ipAddress), alignment: .leading)
 
             VStack(alignment: .leading, spacing: 2) {
                 HostnameText(hostname: entry.primaryHostname, isEnabled: entry.isEnabled, isPrimary: true)
@@ -74,24 +85,28 @@ struct EntryRow: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.white)
                         .lineLimit(1)
+                        .truncationMode(.middle)
                 }
             }
+            .help(entry.hostnames.joined(separator: "\n"))
+            .layoutPriority(1) // the hostname matters more than its note
 
-            Spacer()
+            Spacer(minLength: 0)
 
             if let comment = entry.comment {
                 Text(comment)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white)
                     .lineLimit(1)
-                    .frame(maxWidth: 150, alignment: .trailing)
+                    .help(comment)
+                    .frame(minWidth: 60, maxWidth: 150, alignment: .trailing)
             }
 
             if entry.isSystemEntry {
                 StatusBadge("System", color: .saneAccent, icon: SaneIcons.lock)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .background(isHovering ? Color.primary.opacity(0.03) : Color.clear)
@@ -119,27 +134,21 @@ struct AddEntrySheet: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            HStack {
-                Image(systemName: SaneIcons.add)
-                    .font(.title2)
-                    .foregroundStyle(.blue)
-                Text("Add Entry")
-                    .font(.headline)
-            }
+            SheetHeader(title: "Add Entry", icon: SaneIcons.add, color: .blue)
 
             VStack(spacing: 16) {
                 CompactSection("IP Address", icon: SaneIcons.network, iconColor: .blue) {
                     TextField("127.0.0.1", text: $ipAddress)
                         .textFieldStyle(.plain)
                         .font(.system(.body, design: .monospaced))
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                 }
 
                 CompactSection("Hostname", icon: SaneIcons.globe, iconColor: .blue) {
                     TextField("example.local", text: $hostname)
                         .textFieldStyle(.plain)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .accessibilityLabel("Hostname")
                         .accessibilityIdentifier("add-entry-hostname")
@@ -148,7 +157,7 @@ struct AddEntrySheet: View {
                 CompactSection("Comment (optional)", icon: "text.quote", iconColor: .saneAccent) {
                     TextField("Block ads", text: $comment)
                         .textFieldStyle(.plain)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                 }
             }
@@ -163,6 +172,7 @@ struct AddEntrySheet: View {
             }
 
             HStack(spacing: 12) {
+                Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
@@ -238,27 +248,21 @@ struct EditEntrySheet: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            HStack {
-                Image(systemName: SaneIcons.edit)
-                    .font(.title2)
-                    .foregroundStyle(.blue)
-                Text("Edit Entry")
-                    .font(.headline)
-            }
+            SheetHeader(title: "Edit Entry", icon: SaneIcons.edit, color: .blue)
 
             VStack(spacing: 16) {
                 CompactSection("IP Address", icon: SaneIcons.network, iconColor: .blue) {
                     TextField("127.0.0.1", text: $ipAddress)
                         .textFieldStyle(.plain)
                         .font(.system(.body, design: .monospaced))
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                 }
 
                 CompactSection("Hostname", icon: SaneIcons.globe, iconColor: .blue) {
                     TextField("example.local", text: $hostname)
                         .textFieldStyle(.plain)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .accessibilityLabel("Hostname")
                         .accessibilityIdentifier("edit-entry-hostname")
@@ -267,7 +271,7 @@ struct EditEntrySheet: View {
                 CompactSection("Comment (optional)", icon: "text.quote", iconColor: .saneAccent) {
                     TextField("Block ads", text: $comment)
                         .textFieldStyle(.plain)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                 }
             }
@@ -282,6 +286,7 @@ struct EditEntrySheet: View {
             }
 
             HStack(spacing: 12) {
+                Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
@@ -331,46 +336,56 @@ struct EditEntrySheet: View {
 
 // MARK: - Freshness Indicator
 
+/// How old a profile's lists are, measured against the weekly automatic update.
+enum ListFreshness: String {
+    case fresh = "Fresh"
+    case aging = "Aging"
+    case stale = "Stale"
+
+    init(updated: Date, now: Date = Date()) {
+        let weeks = now.timeIntervalSince(updated) / BlocklistAutoUpdater.interval
+        self = weeks < 1.2 ? .fresh : weeks < 4 ? .aging : .stale
+    }
+
+    var color: Color {
+        switch self {
+        case .fresh: .blue
+        case .aging: .orange
+        case .stale: .red
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .fresh: "checkmark.circle"
+        case .aging: "clock"
+        case .stale: "exclamationmark.triangle"
+        }
+    }
+}
+
 struct FreshnessIndicator: View {
     let date: Date
+
+    private var freshness: ListFreshness {
+        ListFreshness(updated: date)
+    }
 
     var body: some View {
         HStack(spacing: 4) {
             Circle()
-                .fill(freshnessColor)
+                .fill(freshness.color)
                 .frame(width: 8, height: 8)
-            Text(freshnessLabel)
+            Text(freshness.rawValue)
                 .font(.system(size: 13, weight: .semibold))
-                .fontWeight(.semibold)
                 .foregroundColor(.white)
         }
+        .fixedSize()
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(freshnessColor.opacity(0.2))
+        .background(freshness.color.opacity(0.2))
         .clipShape(Capsule())
-        .accessibilityLabel("Source freshness: \(freshnessLabel)")
-    }
-
-    private var freshnessColor: Color {
-        let hours = Date().timeIntervalSince(date) / 3600
-        if hours < 24 {
-            return .blue
-        }
-        if hours < 168 {
-            return .orange
-        }
-        return .red
-    }
-
-    private var freshnessLabel: String {
-        let hours = Date().timeIntervalSince(date) / 3600
-        if hours < 24 {
-            return "Fresh"
-        }
-        if hours < 168 {
-            return "Aging"
-        }
-        return "Stale"
+        .accessibilityLabel("Source freshness: \(freshness.rawValue)")
     }
 }
 

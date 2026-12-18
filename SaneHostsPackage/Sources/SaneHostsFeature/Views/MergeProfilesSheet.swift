@@ -31,18 +31,12 @@ struct MergeProfilesSheet: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            HStack {
-                Image(systemName: "arrow.triangle.merge")
-                    .font(.title2)
-                    .foregroundStyle(.purple)
-                Text("Merge Profiles")
-                    .font(.headline)
-            }
+            SheetHeader(title: "Merge Profiles", icon: "arrow.triangle.merge", color: .purple)
 
             Text("Select profiles to combine into one. Duplicate entries will be removed.")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
-                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             ScrollView {
                 VStack(spacing: 8) {
@@ -102,6 +96,7 @@ struct MergeProfilesSheet: View {
                 Text("Will combine ~\(totalEntries) entries (duplicates removed)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if let error {
@@ -111,6 +106,7 @@ struct MergeProfilesSheet: View {
             }
 
             HStack(spacing: 12) {
+                Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
