@@ -197,7 +197,7 @@ extension MainView {
                             isSelected: selectedPreset == preset,
                             showLock: !licenseService.isPro,
                             onLockedTap: {
-                                showPresetUpsell(for: preset)
+                                showPresetUpsell()
                             }
                         )
                         .contentShape(Rectangle())
@@ -206,7 +206,7 @@ extension MainView {
                                 selectedProfileIDs = []
                                 selectedPreset = preset
                             } else {
-                                showPresetUpsell(for: preset)
+                                showPresetUpsell()
                             }
                         }
                         .accessibilityLabel("\(preset.displayName) protection level")
@@ -217,7 +217,7 @@ extension MainView {
                                 selectedProfileIDs = []
                                 selectedPreset = preset
                             } else {
-                                showPresetUpsell(for: preset)
+                                showPresetUpsell()
                             }
                         }
                     }

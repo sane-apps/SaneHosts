@@ -28,8 +28,8 @@ extension MainView {
         }
     }
 
-    func showPresetUpsell(for preset: ProfilePreset) {
-        activationWarning = "\(preset.displayName): \(preset.tagline)"
+    /// Opens only the purchase window. Raising the "Warning" alert in the same update stops both from appearing.
+    func showPresetUpsell() {
         proUpsellFeature = .downloadablePresets
     }
 

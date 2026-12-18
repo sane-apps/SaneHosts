@@ -170,7 +170,15 @@ struct MainViewGatePolicyTests {
         #expect(layoutSource.contains(".accessibilityAction {"))
         #expect(layoutSource.contains("selectedProfileIDs = [profile.id]"))
         #expect(layoutSource.components(separatedBy: "selectedPreset = preset").count - 1 == 2)
-        #expect(layoutSource.components(separatedBy: "showPresetUpsell(for: preset)").count - 1 == 3)
+        #expect(layoutSource.components(separatedBy: "showPresetUpsell()").count - 1 == 3)
+
+        // A locked level opens the purchase window alone: an alert raised with it hides both.
+        let actionsSource = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Views/MainView+Actions.swift")
+        )
+        let upsell = try #require(actionsSource.components(separatedBy: "func showPresetUpsell() {").last?.components(separatedBy: "\n    }").first)
+        #expect(upsell.contains("proUpsellFeature = .downloadablePresets"))
+        #expect(!upsell.contains("activationWarning"))
     }
 
     @Test("User-cancelled authentication is quiet while real failures stay contextual")
