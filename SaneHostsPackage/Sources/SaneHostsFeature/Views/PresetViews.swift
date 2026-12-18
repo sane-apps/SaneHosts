@@ -27,10 +27,12 @@ struct PresetRowView: View {
                     .font(.body)
                     .foregroundColor(.white)
                     .lineLimit(1)
+                // Two lines: beside the Paid badge, "Block everything we can" does not fit on one.
                 Text(preset.tagline)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
@@ -50,8 +52,13 @@ struct PresetRowView: View {
             }
         }
         .padding(.vertical, 5)
-        .background(isSelected ? Color.saneAccent.opacity(0.1) : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        // Drawn past the row content so the highlight lines up with a selected profile and clears the icon.
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isSelected ? Color.saneAccent.opacity(0.25) : Color.clear)
+                .padding(.horizontal, -6)
+                .padding(.vertical, -4)
+        }
     }
 }
 

@@ -172,7 +172,7 @@ struct MainViewGatePolicyTests {
         #expect(layoutSource.components(separatedBy: "selectedPreset = preset").count - 1 == 2)
         #expect(layoutSource.components(separatedBy: "showPresetUpsell()").count - 1 == 3)
 
-        // A locked level opens the purchase window alone: an alert raised with it hides both.
+        // A locked level opens the purchase window alone, with no "Warning" alert raised in the same update.
         let actionsSource = try String(
             contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Views/MainView+Actions.swift")
         )

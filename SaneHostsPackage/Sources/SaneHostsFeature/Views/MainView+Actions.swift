@@ -28,7 +28,7 @@ extension MainView {
         }
     }
 
-    /// Opens only the purchase window. Raising the "Warning" alert in the same update stops both from appearing.
+    /// Opens only the purchase window. It used to raise a "Warning" alert in the same update, which competed with it.
     func showPresetUpsell() {
         proUpsellFeature = .downloadablePresets
     }
