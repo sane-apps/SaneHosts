@@ -480,11 +480,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         static var updateEligibility: SaneUpdateEligibility = .notInstalledInApplications
     #endif
 
+    /// macOS refuses Quit while a sheet is open, so Cmd-Q, logout and update restarts were blocked.
+    private func allowQuitWhileSheetIsOpen() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(sheetWillOpen(_:)),
+            name: NSWindow.willBeginSheetNotification,
+            object: nil
+        )
+    }
+
+    @objc private func sheetWillOpen(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        // The sheet is attached to its window just after this notification.
+        DispatchQueue.main.async {
+            window.sheets.forEach { $0.preventsApplicationTerminationWhenModal = false }
+        }
+    }
+
     func applicationDidFinishLaunching(_: Notification) {
         #if !APP_STORE && !SETAPP
             SaneHostsDirectSupport.install()
         #endif
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        allowQuitWhileSheetIsOpen()
         // Move to /Applications if running from Downloads (direct Release only;
         // Setapp installs and moves its own apps)
         #if !DEBUG && !SETAPP
