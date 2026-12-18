@@ -182,6 +182,41 @@ struct BlocklistUpdateTests {
         #expect(byHost["dropped.example.com"] == nil)
     }
 
+    @Test("Refresh keeps a hand-added IPv4 and IPv6 block for the same host")
+    func refreshKeepsHandAddedIPv4AndIPv6Pair() {
+        let previous = [
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["x.example.com"], comment: "v4", isUserAdded: true),
+            HostEntry(ipAddress: "::", hostnames: ["x.example.com"], comment: "v6", isUserAdded: true),
+            HostEntry(ipAddress: "::", hostnames: ["x.example.com"], comment: "v6 twice", isUserAdded: true),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["y.example.com"], isUserAdded: true),
+            HostEntry(ipAddress: "::", hostnames: ["y.example.com"], isEnabled: false, isUserAdded: true),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["off.example.com"], isEnabled: false, lineNumber: 4)
+        ]
+        let fresh = [
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["x.example.com"], lineNumber: 1),
+            HostEntry(ipAddress: "::", hostnames: ["x.example.com"], lineNumber: 2),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["off.example.com"], lineNumber: 3),
+            HostEntry(ipAddress: "0.0.0.0", hostnames: ["new.example.com"], lineNumber: 5)
+        ]
+
+        let merged = BlocklistMerge.refreshed(previous: previous, fresh: fresh)
+        let xEntries = merged.filter { $0.hostnames == ["x.example.com"] }
+        let yEntries = merged.filter { $0.hostnames == ["y.example.com"] }
+
+        #expect(merged.count == 6)
+        #expect(Set(xEntries.map(\.ipAddress)) == ["0.0.0.0", "::"])
+        #expect(xEntries.count == 2)
+        #expect(xEntries.allSatisfy { $0.isUserAdded })
+        #expect(xEntries.first { $0.ipAddress == "::" }?.comment == "v6")
+        #expect(yEntries.first { $0.ipAddress == "0.0.0.0" }?.isEnabled == true)
+        #expect(yEntries.first { $0.ipAddress == "::" }?.isEnabled == false)
+        #expect(merged.first { $0.hostnames == ["off.example.com"] }?.isEnabled == false)
+        #expect(merged.contains { $0.hostnames == ["new.example.com"] })
+
+        let again = BlocklistMerge.refreshed(previous: merged, fresh: fresh)
+        #expect(BlocklistMerge.signature(of: again) == BlocklistMerge.signature(of: merged))
+    }
+
     @Test("Saved entries with no flag keep unlisted blocks and dedupe listed leftovers")
     func refreshRecoversUserAddedFlag() {
         let previous = [
