@@ -171,7 +171,7 @@ struct SetappBuildSourceTests {
             }
         }
         #expect(checked > 20)
-        #expect(try Self.read("SaneHostsPackage/Package.swift").contains("revision: \"643f8a89adb5b599e37d1d31495d5f221373c6f3\""))
+        #expect(try Self.read("SaneHostsPackage/Package.swift").contains("revision: \"51ffb8b038f6092aa4dc81764e0b871f0bd9aa13\""))
     }
 
     @Test("Setapp build number is ahead of the in-review build 1130")
