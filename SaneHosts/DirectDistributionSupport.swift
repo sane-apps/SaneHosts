@@ -21,7 +21,7 @@
                 freeAppTitle: "This app is free now",
                 freeAppDetail: "Every feature stays unlocked. Donate only if you want to support it.",
                 welcomeIncludedDetail: "Every feature is included. Setup stays the same. Donate only if you want to support it.",
-                expiredOpenSourceDetail: "SaneApps open-sourced this app. Every feature stays unlocked. Donate only if you want to support it.",
+                expiredOpenSourceDetail: "SaneApps made this app free. Every feature stays unlocked. Donate only if you want to support it.",
                 expiredCardTitle: "Donate",
                 expiredCardSubtitle: "Optional. The app stays free."
             )

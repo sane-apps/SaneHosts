@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.1.31] - 2026-12-19
 
-**SaneHosts now leaves your own hosts lines alone.** Versions up to 1.1.30 rewrote the whole hosts file. Lines that you or other programs had added, such as a VPN or Docker, could be removed, and so could comments. SaneHosts now changes only its own section and keeps every other line word for word. If you are missing lines, the first copy SaneHosts ever made is in `/etc/hosts.sanehosts.backup`. From now on, dated copies are also kept in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
+**SaneHosts now leaves your own hosts lines alone.** Versions up to 1.1.30 rewrote the whole hosts file. Lines that you or other programs had added, such as a VPN or Docker, could be removed, and so could comments. SaneHosts now changes only its own section and keeps every other line word for word. If you are missing lines, look first in the "Existing Entries" profile: the first time you opened SaneHosts, it saved your own lines there. The file `/etc/hosts.sanehosts.backup` may also hold them. From now on, dated copies are also kept in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
 
 - Turn Off Protection does nothing when nothing is on.
 - A hosts file that can't be read is never written over, and your profiles still show.

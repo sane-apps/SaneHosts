@@ -28,6 +28,7 @@ SaneHosts stores the following locally on your Mac:
 
 - **Profiles** in `~/Library/Application Support/SaneHosts/Profiles/`
 - **Backups** in `~/Library/Application Support/SaneHosts/Backups/`
+- **Hosts file copies** in `~/Library/Application Support/SaneHosts/Hosts File Copies/`, and the first copy in `/etc/hosts.sanehosts.backup`
 - **Blocklist cache** in `~/Library/Application Support/SaneHosts/BlocklistCache/`
 - **Allowed sites** in `~/Library/Application Support/SaneHosts/Allowlist.json`
 - **Preferences** in standard macOS defaults

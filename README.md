@@ -99,7 +99,7 @@ See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Missing Hosts Lines
 
-Versions up to 1.1.30 rewrote the whole hosts file, so lines you or other programs had added could be removed. From 1.1.31, SaneHosts changes only its own section. The first copy SaneHosts ever made is in `/etc/hosts.sanehosts.backup`. Newer dated copies are in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
+Versions up to 1.1.30 rewrote the whole hosts file, so lines you or other programs had added could be removed. From 1.1.31, SaneHosts changes only its own section. If you are missing lines, look first in the "Existing Entries" profile: the first time you opened SaneHosts, it saved your own lines there. The file `/etc/hosts.sanehosts.backup` may also hold them. Newer dated copies are in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
 
 ## Security
 
