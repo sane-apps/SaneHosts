@@ -12,7 +12,7 @@ SaneHosts is a native macOS app for managing `/etc/hosts` through curated profil
 
 - No background network sync unless a user adds remote blocklist URLs.
 - No cloud accounts, no hosts/profile sync, and no upload of hosts entries or profile content.
-- Privacy-preserving product/website metrics are limited to anonymous product events and aggregate website analytics.
+- The direct download sends no usage counts. The Setapp edition tells Setapp that the app is being used, never hosts entries. The website uses aggregate analytics only.
 - No direct editing of `/etc/hosts` without explicit user action.
 
 ## System Context
@@ -121,7 +121,7 @@ stateDiagram-v2
 
 - Helper path uses Touch ID and privileged XPC (LaunchDaemon).
 - AppleScript fallback prompts for admin password.
-- Network access only for update checks, anonymous product events, checkout/license delivery, website analytics, and user-chosen blocklist/protection-level fetches.
+- Network access only for update checks, license checks, checkout/license delivery, the Setapp edition's use reports to Setapp, website analytics, and user-chosen blocklist/protection-level fetches.
 
 ## Build and Release Truth
 

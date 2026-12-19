@@ -10,7 +10,7 @@ SaneHosts is built to keep your hosts data on your Mac. Here is the plain-Englis
 
 **Your hosts entries and profiles stay on your Mac.** SaneHosts does not upload that data to SaneApps servers.
 
-The direct download sends no usage counts or analytics. The Setapp edition tells Setapp that the app is being used, and nothing about what you do with it. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.
+The direct download sends no usage counts or analytics. The Setapp edition tells Setapp that the app is being used. Setapp links this to your Setapp account and device, and may also receive technical details such as the app and macOS version. It never receives your hosts entries. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.
 
 ## What We Do Not Collect
 
