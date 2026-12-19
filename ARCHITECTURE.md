@@ -6,11 +6,11 @@ Last updated: 2026-05-05
 
 ## Purpose
 
-SaneHosts is a native macOS app for managing `/etc/hosts` through curated profiles and blocklists. It provides safe activation/deactivation, backups, and DNS cache flushing without requiring Terminal usage.
+SaneHosts is a native macOS app for managing `/etc/hosts` through curated profiles and blocklists. It turns protection on and off, keeps every hosts line it did not write, keeps dated copies of the file, and flushes the DNS cache without requiring Terminal usage.
 
 ## Non-goals
 
-- No background network sync unless a user adds remote blocklist URLs.
+- Weekly list updates run for the active profile unless turned off.
 - No cloud accounts, no hosts/profile sync, and no upload of hosts entries or profile content.
 - The direct download sends no usage counts. The Setapp edition tells Setapp that the app is being used, never hosts entries. The website uses aggregate analytics only.
 - No direct editing of `/etc/hosts` without explicit user action.
@@ -21,11 +21,11 @@ SaneHosts is a native macOS app for managing `/etc/hosts` through curated profil
 - **Privileged helper**: XPC LaunchDaemon for root writes to `/etc/hosts`. Each build has its own: the direct app registers `com.mrsane.SaneHostsHelper`, the Setapp app registers `com.mrsane.SaneHosts-setapp.SaneHostsHelper` (`HostsHelperIdentity`), and each helper accepts only its own app's signature.
 - **Fallback path**: AppleScript with admin password if helper is unavailable.
 - **Sparkle**: Update checks via appcast.
-- **No GitHub DMG**: DMGs are hosted on Cloudflare R2, not in GitHub.
+- **Downloads**: the app ships as a ZIP hosted on Cloudflare R2, not in GitHub.
 
 ## Architecture Principles
 
-- Prefer safe, reversible operations (backups, validation, warnings).
+- Prefer safe operations: every write starts from the live file and changes only SaneHosts' own section (`HostsFileText`). A dated copy is kept first (`HostsFileCopies`).
 - Write access is explicit and authenticated.
 - Separate system entries from user-managed entries.
 - Favor deterministic parsing and merging of hosts data.
@@ -39,7 +39,7 @@ SaneHosts is a native macOS app for managing `/etc/hosts` through curated profil
 | HostsParser | Parse/merge hosts content | `SaneHostsPackage/.../HostsParser.swift` |
 | RemoteSyncService | Fetch remote blocklists | `SaneHostsPackage/.../RemoteSyncService.swift` |
 | DNSService | Flush DNS cache | `SaneHostsPackage/.../DNSService.swift` |
-| AuthenticationService | Touch ID gating for helper path | `SaneHostsPackage/.../AuthenticationService.swift` |
+| AuthenticationService | Touch ID or password for the optional Protection Lock | `SaneHostsPackage/.../AuthenticationService.swift` |
 | Helper (XPC) | Root write/flush/read operations | `SaneHostsHelper/*` |
 
 ## Data and Persistence
@@ -89,8 +89,7 @@ stateDiagram-v2
 | State | Meaning | Entry | Exit |
 |---|---|---|---|
 | Preparing | Build merged hosts content | activateProfile() | helper check |
-| HelperCheck | Detect helper availability | HostsService | helper auth / AppleScript |
-| HelperAuth | Touch ID authentication | AuthenticationService | write or fail |
+| HelperCheck | Detect helper availability | HostsService | helper write / AppleScript |
 | HelperWrite | XPC helper writes file | HostsHelperConnection | flush DNS |
 | AppleScript | Admin password write | HostsService | flush DNS / fail |
 | FlushDNS | Attempt DNS flush | DNSService | completed |
@@ -119,7 +118,7 @@ stateDiagram-v2
 
 ## Permissions and Privacy
 
-- Helper path uses Touch ID and privileged XPC (LaunchDaemon).
+- Helper path uses privileged XPC (LaunchDaemon), approved once in System Settings. Touch ID is asked only when Protection Lock is on.
 - AppleScript fallback prompts for admin password.
 - Network access only for update checks, license checks, checkout/license delivery, the Setapp edition's use reports to Setapp, website analytics, and user-chosen blocklist/protection-level fetches.
 
@@ -128,7 +127,7 @@ stateDiagram-v2
 - **Single source of truth**: `.saneprocess` in the project root.
 - **Build/test**: `./scripts/SaneMaster.rb verify` (no raw xcodebuild).
 - **Release**: `./scripts/SaneMaster.rb release` (delegates to SaneProcess `release.sh`).
-- **DMGs**: uploaded to Cloudflare R2 (not committed to GitHub).
+- **Downloads**: uploaded to Cloudflare R2 (not committed to GitHub).
 - **Appcast**: Sparkle reads `SUFeedURL` from `SaneHosts/Info.plist` (sanehosts.com).
 - **Direct license keys**: checked by the SaneApps license server (`license.saneapps.com`, from 1.1.28) through shared SaneUI `LicenseService`. A server problem (no answer, an error page, a 5xx reply) keeps a paid copy unlocked. The direct build installs its own Donate copy at launch (`SaneHostsDirectSupport`).
 

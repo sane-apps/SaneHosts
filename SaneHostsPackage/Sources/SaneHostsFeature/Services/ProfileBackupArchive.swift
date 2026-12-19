@@ -15,13 +15,20 @@ struct ProfileBackupArchive {
     }
 
     /// Create a backup of a profile before destructive operations
-    func backup(_ profile: Profile) {
+    /// - Returns: False when no copy could be made.
+    @discardableResult
+    func backup(_ profile: Profile) -> Bool {
         let sourceURL = profilesDirectoryURL.appendingPathComponent("\(profile.id.uuidString).json")
-        guard fileManager.fileExists(atPath: sourceURL.path) else { return }
+        guard fileManager.fileExists(atPath: sourceURL.path) else { return false }
 
         let timestamp = ISO8601DateFormatter().string(from: Date())
             .replacingOccurrences(of: ":", with: "-")
-        let backupName = "\(profile.id.uuidString)_\(timestamp).json"
+        var backupName = "\(profile.id.uuidString)_\(timestamp).json"
+        var number = 2
+        while fileManager.fileExists(atPath: backupsDirectoryURL.appendingPathComponent(backupName).path) {
+            backupName = "\(profile.id.uuidString)_\(timestamp)-\(number).json"
+            number += 1
+        }
         let backupURL = backupsDirectoryURL.appendingPathComponent(backupName)
 
         do {
@@ -29,8 +36,10 @@ struct ProfileBackupArchive {
             try protectPrivateFile(backupURL)
             cleanupOldBackups(for: profile.id)
             logger.debug(" Backup created: \(backupName)")
+            return true
         } catch {
             logger.debug(" Backup failed: \(error.localizedDescription)")
+            return false
         }
     }
 

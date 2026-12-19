@@ -23,6 +23,8 @@ public struct BlocklistUpdateResult: Sendable, Equatable {
     public let didChange: Bool
     /// Set when the hosts file was rewritten but the DNS cache refresh failed.
     public let warning: String?
+    /// New lines that would send a site to another address and were left out.
+    public let redirectsLeftOut: Int
 }
 
 /// Downloads a profile's lists again and swaps in the new entries.
@@ -61,60 +63,101 @@ public enum BlocklistUpdater {
     /// profile with only part of its protection. For the active profile the
     /// hosts file is written first and the profile saved only after that
     /// succeeds, so the two never drift apart.
+    ///
+    /// A customer's own list may send sites to another address. New lines that
+    /// do are added only after `approveRedirects` says yes; without it, as in
+    /// the weekly update, they are left out.
     public static func update(
         _ profile: Profile,
         interactive: Bool = true,
         store: ProfileStore = .shared,
-        fetcher: RemoteSyncService = RemoteSyncService()
+        hosts: HostsService = .shared,
+        allowlist: AllowlistStore = .shared,
+        fetcher: RemoteSyncService = RemoteSyncService(),
+        approveRedirects: (@MainActor ([HostEntry]) async -> Bool)? = nil
     ) async throws -> BlocklistUpdateResult {
         let urls = sourceURLs(for: profile)
         guard !urls.isEmpty else { throw BlocklistUpdateError.noSources }
 
-        var fresh: [HostEntry] = []
+        var downloaded: [HostEntry] = []
         for url in urls {
             do {
                 let file = try await fetcher.fetch(from: url)
-                fresh.append(contentsOf: file.entries)
+                downloaded.append(contentsOf: file.entries)
             } catch {
                 throw BlocklistUpdateError.sourceFailed(name: displayName(for: url), reason: error.localizedDescription)
             }
         }
 
-        // Read the profile again by id: the user may have toggled, added or
-        // removed entries while the lists downloaded, and `profile` is the
-        // copy taken before that (#2258).
+        let redirects = try await BlocklistMerge.newRedirects(
+            previous: latestFullProfile(profile, in: store).entries,
+            fresh: downloaded
+        )
+        var leftOut = Set<String>()
+        if !redirects.isEmpty, await approveRedirects?(redirects) != true {
+            leftOut = Set(redirects.map(BlocklistMerge.lineKey))
+            downloaded.removeAll { !$0.isBlocking && leftOut.contains(BlocklistMerge.lineKey(for: $0)) }
+        }
+        let fresh = downloaded
+
+        return try await store.oneAtATime {
+            // Read the profile again by id: the user may have toggled, added or
+            // removed entries while the lists downloaded, and `profile` is the
+            // copy taken before that (#2258).
+            let current = try await latestFullProfile(profile, in: store)
+            let refreshedEntries = BlocklistMerge.refreshed(previous: current.entries, fresh: fresh)
+            let didChange = BlocklistMerge.signature(of: refreshedEntries) != BlocklistMerge.signature(of: current.entries)
+
+            var updated = current
+            if didChange {
+                updated.entries = refreshedEntries
+                try store.backUp(current)
+            }
+            updated.listsUpdatedAt = Date()
+            if case let .remote(url, _) = current.source {
+                updated.source = .remote(url: url, lastFetched: Date())
+            } else if current.sourceURLs == nil {
+                updated.sourceURLs = urls
+            }
+
+            var warning: String?
+            // An earlier edit may still be waiting to be applied, so compare
+            // with the hosts file itself, not only with the old lists.
+            var mustWrite = false
+            if store.activeProfile?.id == current.id {
+                mustWrite = didChange
+                if !mustWrite {
+                    mustWrite = try await !hosts.isApplied(updated, allowlist: allowlist.allowlist)
+                }
+            }
+            if mustWrite {
+                warning = try await ProtectionController.write(
+                    updated,
+                    interactive: interactive,
+                    store: store,
+                    hosts: hosts,
+                    allowlist: allowlist.allowlist
+                )
+            } else {
+                try await store.save(profile: updated)
+            }
+
+            logger.info("Updated lists for \(profile.name, privacy: .public): \(current.entries.count) -> \(updated.entries.count)")
+            return BlocklistUpdateResult(
+                previousCount: current.entries.count,
+                newCount: updated.entries.count,
+                didChange: didChange,
+                warning: warning,
+                redirectsLeftOut: leftOut.count
+            )
+        }
+    }
+
+    private static func latestFullProfile(_ profile: Profile, in store: ProfileStore) async throws -> Profile {
         guard let latest = store.profiles.first(where: { $0.id == profile.id }) else {
             throw ProfileStoreError.profileNotFound
         }
-        let current = try await store.fullProfile(for: latest)
-        let refreshedEntries = BlocklistMerge.refreshed(previous: current.entries, fresh: fresh)
-        let didChange = BlocklistMerge.signature(of: refreshedEntries) != BlocklistMerge.signature(of: current.entries)
-
-        var updated = current
-        if didChange {
-            updated.entries = refreshedEntries
-        }
-        updated.listsUpdatedAt = Date()
-        if case let .remote(url, _) = current.source {
-            updated.source = .remote(url: url, lastFetched: Date())
-        } else if current.sourceURLs == nil {
-            updated.sourceURLs = urls
-        }
-
-        var warning: String?
-        if didChange, store.activeProfile?.id == current.id {
-            warning = try await ProtectionController.activate(updated, interactive: interactive, requireUnlock: false, store: store)
-        } else {
-            try await store.save(profile: updated)
-        }
-
-        logger.info("Updated lists for \(profile.name, privacy: .public): \(current.entries.count) -> \(updated.entries.count)")
-        return BlocklistUpdateResult(
-            previousCount: current.entries.count,
-            newCount: updated.entries.count,
-            didChange: didChange,
-            warning: warning
-        )
+        return try await store.fullProfile(for: latest)
     }
 
     static func displayName(for url: URL) -> String {

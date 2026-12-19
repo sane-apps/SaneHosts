@@ -18,46 +18,74 @@ public enum ProtectionController {
         if requireUnlock, let reason = unlockReason(activating: profile, active: store.activeProfile) {
             try await unlock(reason)
         }
-        let fullProfile = try await store.fullProfile(for: profile)
+        return try await store.oneAtATime {
+            let fullProfile = try await store.fullProfile(for: store.latest(profile))
+            return try await write(fullProfile, interactive: interactive, store: store, hosts: hosts, allowlist: allowlist.allowlist)
+        }
+    }
+
+    /// Writes exactly `fullProfile` and then saves it as the active profile.
+    /// The caller holds the store's turn (`oneAtATime`).
+    static func write(
+        _ fullProfile: Profile,
+        interactive: Bool,
+        store: ProfileStore,
+        hosts: HostsService,
+        allowlist: HostAllowlist
+    ) async throws -> String? {
         let warning = try await hosts.activateProfile(
             fullProfile,
-            systemEntries: store.systemEntries,
-            allowlist: allowlist.allowlist,
+            allowlist: allowlist,
             interactive: interactive
         )
         try await markActiveAfterWrite(fullProfile, store: store)
         return warning
     }
 
+    /// Does nothing when nothing is on and the hosts file holds no SaneHosts rules.
     @discardableResult
     public static func deactivate(
         requireUnlock: Bool = true,
         store: ProfileStore = .shared,
         hosts: HostsService = .shared
     ) async throws -> String? {
+        if store.activeProfile == nil, try await !hosts.fileHasSaneHostsRules() {
+            return nil
+        }
         if requireUnlock {
             try await unlock("turn off protection")
         }
-        let warning = try await hosts.deactivateProfile()
-        do {
-            try await store.deactivate()
-        } catch {
-            try await store.deactivate()
+        return try await store.oneAtATime {
+            let warning = try await hosts.deactivateProfile()
+            do {
+                try await store.deactivate()
+            } catch {
+                try await store.deactivate()
+            }
+            return warning
         }
-        return warning
     }
 
-    /// Writes the active profile again, for example after the allowlist or
-    /// its lists changed. Does nothing when protection is off.
+    /// Writes the active profile again, for example after an edit or after the
+    /// allowlist or its lists changed. Does nothing when protection is off.
     @discardableResult
     public static func reapplyActiveProfile(
         interactive: Bool = true,
         requireUnlock: Bool = true,
-        store: ProfileStore = .shared
+        store: ProfileStore = .shared,
+        hosts: HostsService = .shared,
+        allowlist: AllowlistStore = .shared
     ) async throws -> String? {
         guard let active = store.activeProfile else { return nil }
-        let current = store.profiles.first { $0.id == active.id } ?? active
-        return try await activate(current, interactive: interactive, requireUnlock: requireUnlock, store: store)
+        if requireUnlock, let reason = unlockReason(activating: active, active: store.activeProfile) {
+            try await unlock(reason)
+        }
+        return try await store.oneAtATime {
+            // Protection may have been turned off while this waited its turn.
+            guard let active = store.activeProfile else { return nil }
+            let fullProfile = try await store.fullProfile(for: store.latest(active))
+            return try await write(fullProfile, interactive: interactive, store: store, hosts: hosts, allowlist: allowlist.allowlist)
+        }
     }
 
     /// Turning protection on from off only adds blocking, so it never asks.

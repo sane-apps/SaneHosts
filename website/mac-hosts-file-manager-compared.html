@@ -98,7 +98,7 @@
       "name": "Is changing /etc/hosts safe?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Editing it by hand can break name resolution if you make a mistake, and there's no undo. SaneHosts writes it through a helper you approve once, keeps backups you can roll back to, and flushes the DNS cache for you."
+        "text": "Editing it by hand can break name resolution if you make a mistake, and there's no undo. SaneHosts writes it through a helper you approve once, and flushes the DNS cache for you."
       }
     }
   ]
@@ -318,12 +318,12 @@
             <thead><tr><th></th><th>SaneHosts</th><th>SwitchHosts</th><th>Gas Mask</th><th>Terminal + nano</th></tr></thead>
             <tbody>
                 <tr><th>Price</th><td data-app="SaneHosts">$14.99 once (14-day trial, no card)</td><td data-app="SwitchHosts">Free</td><td data-app="Gas Mask">Free</td><td data-app="Terminal + nano">Free</td></tr>
-                <tr><th>Latest release</th><td data-app="SaneHosts">1.1.28 (18 Nov 2026)</td><td data-app="SwitchHosts">5.0.2 (3 Sep 2026)</td><td data-app="Gas Mask">0.8.6 (29 Feb 2020)</td><td data-app="Terminal + nano">n/a</td></tr>
+                <tr><th>Latest release</th><td data-app="SaneHosts">1.1.31 (19 Dec 2026)</td><td data-app="SwitchHosts">5.0.2 (3 Sep 2026)</td><td data-app="Gas Mask">0.8.6 (29 Feb 2020)</td><td data-app="Terminal + nano">n/a</td></tr>
                 <tr><th>Apple silicon</th><td data-app="SaneHosts">Native (macOS 14+)</td><td data-app="SwitchHosts">Apple silicon and universal builds</td><td data-app="Gas Mask"><span class="compound">Intel-only</span> binary, runs under Rosetta 2</td><td data-app="Terminal + nano">n/a</td></tr>
                 <tr><th>Built for</th><td data-app="SaneHosts">Blocking ads, trackers, adult, gambling, social</td><td data-app="SwitchHosts">Switching hosts setups</td><td data-app="Gas Mask">Managing and switching hosts files</td><td data-app="Terminal + nano">Anything, by hand</td></tr>
                 <tr><th>Curated blocklists</th><td data-app="SaneHosts">30, five one-click levels</td><td data-app="SwitchHosts">Remote hosts by URL</td><td data-app="Gas Mask">Remote hosts by URL</td><td data-app="Terminal + nano">You find them</td></tr>
                 <tr><th>DNS flush after changes</th><td data-app="SaneHosts">Automatic</td><td data-app="SwitchHosts"><span class="compound">Post-apply</span> command option</td><td data-app="Gas Mask">—</td><td data-app="Terminal + nano">Manual</td></tr>
-                <tr><th>Backups / undo</th><td data-app="SaneHosts">Automatic backups, roll back</td><td data-app="SwitchHosts">Trash and restore entries</td><td data-app="Gas Mask">—</td><td data-app="Terminal + nano">None</td></tr>
+                <tr><th>Backups / undo</th><td data-app="SaneHosts">Turn off in one click; keeps a copy of deleted profiles</td><td data-app="SwitchHosts">Trash and restore entries</td><td data-app="Gas Mask">—</td><td data-app="Terminal + nano">None</td></tr>
                 <tr><th>Allow one site, lock changes</th><td data-app="SaneHosts">Allowed Sites; optional Touch ID lock</td><td data-app="SwitchHosts">—</td><td data-app="Gas Mask">—</td><td data-app="Terminal + nano">n/a</td></tr>
                 <tr><th>Source code</th><td data-app="SaneHosts">Public on GitHub (PolyForm Shield)</td><td data-app="SwitchHosts">Open source (<span class="compound">Apache-2</span>.0)</td><td data-app="Gas Mask">Public on GitHub</td><td data-app="Terminal + nano">n/a</td></tr>
                 <tr><th>Platforms</th><td data-app="SaneHosts">Mac</td><td data-app="SwitchHosts">Mac, Windows, Linux</td><td data-app="Gas Mask">Mac</td><td data-app="Terminal + nano">Any</td></tr>
@@ -347,7 +347,7 @@
         </div>
         <div class="option-card winner-card">
             <div class="option-header"><div class="option-title">SaneHosts</div><span class="option-badge badge-sane">$14.99 One-Time</span></div>
-            <p>Built for blocking, not switching. Pick a protection level, from Essentials (~230K entries: ads, trackers, malware) up to Kitchen Sink (~500K), and click activate. You get 30 curated lists from Steven Black, Hagezi, AdGuard and more, profiles for work, family or focus, <a href="how-to-allow-site-hosts-blocklist-mac.html" style="color: var(--accent);">Allowed Sites</a>, <a href="how-to-update-hosts-blocklists-mac.html" style="color: var(--accent);">weekly list updates</a>, an optional <a href="how-to-lock-hosts-file-touch-id-mac.html" style="color: var(--accent);">Touch ID lock</a>, automatic backups, and automatic DNS flush. Hosts data stays on your Mac. SaneHosts is listed in the <a href="https://github.com/StevenBlack/hosts">StevenBlack/hosts</a> README.</p>
+            <p>Built for blocking, not switching. Pick a protection level, from Essentials (~230K entries: ads, trackers, malware) up to Kitchen Sink (~500K), and click activate. You get 30 curated lists from Steven Black, Hagezi, AdGuard and more, profiles for work, family or focus, <a href="how-to-allow-site-hosts-blocklist-mac.html" style="color: var(--accent);">Allowed Sites</a>, <a href="how-to-update-hosts-blocklists-mac.html" style="color: var(--accent);">weekly list updates</a>, an optional <a href="how-to-lock-hosts-file-touch-id-mac.html" style="color: var(--accent);">Touch ID lock</a>, and automatic DNS flush. Hosts data stays on your Mac. SaneHosts is listed in the <a href="https://github.com/StevenBlack/hosts">StevenBlack/hosts</a> README.</p>
             <a href="https://sanehosts.com/#pricing" class="btn">Start the 14-day trial</a>
             <p style="text-align: center; font-size: 0.85rem; margin-top: 16px; color: var(--text-muted);">macOS 14 (Sonoma) or later. No credit card for the trial.</p>
         </div>
@@ -363,7 +363,7 @@
 <h3>Does editing the hosts file block ads in every app on a Mac?</h3>
 <p>Yes for any domain listed. The hosts file is checked before DNS for every app, not just browsers. It can't block ads served from the same domain as the content, and it doesn't hide empty ad boxes the way a browser extension can.</p>
 <h3>Is changing /etc/hosts safe?</h3>
-<p>Editing it by hand can break name resolution if you make a mistake, and there's no undo. SaneHosts writes it through a helper you approve once, keeps backups you can roll back to, and flushes the DNS cache for you.</p>
+<p>Editing it by hand can break name resolution if you make a mistake, and there's no undo. SaneHosts writes it through a helper you approve once, and flushes the DNS cache for you.</p>
 </section>
     </article>
 

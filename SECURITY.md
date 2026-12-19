@@ -19,11 +19,12 @@ SaneHosts runs **without** App Sandbox because it manages `/etc/hosts`, a system
 
 ### Privileged Operations
 Modifying `/etc/hosts` requires elevated privileges:
-- Admin authentication is requested through macOS
+- You approve the helper once in System Settings. After that, changes need no password unless Protection Lock is on.
+- Until the helper is approved, macOS asks for your admin password for each change
 - The privileged helper only accepts XPC connections from the signed SaneHosts app
 - The helper validates hosts-file content before writing it to `/etc/hosts`
 - Password is never stored or logged
-- Each modification requires re-authentication
+- SaneHosts changes only its own section of `/etc/hosts`. It reads the file again before each write and keeps every other line word for word
 
 ### Code Signing
 - Signed with Developer ID: Mr. Sane (M78L6FXD48)

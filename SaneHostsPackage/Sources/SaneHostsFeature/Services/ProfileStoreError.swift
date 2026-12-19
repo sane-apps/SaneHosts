@@ -9,6 +9,8 @@ public enum ProfileStoreError: LocalizedError {
     case invalidName(String)
     case invalidProfileIdentity(String)
     case partialProfileRequiresHydration
+    case entryNotFound
+    case backupFailed
 
     public var errorDescription: String? {
         switch self {
@@ -19,6 +21,8 @@ public enum ProfileStoreError: LocalizedError {
         case let .invalidName(reason): "Invalid profile name: \(reason)"
         case let .invalidProfileIdentity(reason): "Invalid profile identity: \(reason)"
         case .partialProfileRequiresHydration: "The complete profile must be loaded before it can be saved."
+        case .entryNotFound: "That entry is no longer in this profile. Nothing was changed."
+        case .backupFailed: "SaneHosts couldn’t keep a copy of this profile first, so nothing was changed."
         }
     }
 }

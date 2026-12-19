@@ -146,6 +146,8 @@
         <ul>
             <li><strong>Profiles:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Profiles/</li>
             <li><strong>Backups:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Backups/</li>
+            <li><strong>Hosts file copies:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Hosts File Copies/, and the first copy in /etc/<wbr>hosts.sanehosts.backup</li>
+            <li><strong>Allowed sites:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Allowlist.json</li>
             <li><strong>Blocklist cache:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>BlocklistCache/</li>
             <li><strong>Preferences:</strong> Standard macOS UserDefaults</li>
         </ul>
@@ -155,9 +157,11 @@
         <p>SaneHosts accesses the network only when:</p>
         <ul>
             <li>You explicitly import a blocklist from a remote URL</li>
+            <li>You open the Import Blocklist window. It checks that each listed source is online.</li>
             <li>You choose a protection level or blocklist that has not already been cached or bundled locally</li>
             <li>You click Update Now on a profile, or the weekly list update runs for your active profile (can be turned off in Settings). It downloads the same blocklist URLs the profile was built from.</li>
             <li>Checking for app updates via Sparkle (can be disabled in Settings)</li>
+            <li>In the Setapp edition, Setapp checks your membership and is told the app is in use.</li>
             <li>Opening checkout through Stripe (Stripe Managed Payments) when you choose to buy, and validating your license key with SaneApps’ license server (<code>license.saneapps.com</code>)</li>
         </ul>
         <p>Your hosts entries and profile contents are not sent to SaneApps.</p>

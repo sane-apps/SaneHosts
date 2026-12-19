@@ -23,7 +23,7 @@ struct NavigationSourceTests {
         )
 
         #expect(packageSource.contains("SANEHOSTS_USE_LOCAL_SANEUI"))
-        #expect(packageSource.contains("revision: \"e5d476741efedbf86d76f7df65970692cc96ff88\""))
+        #expect(packageSource.contains("revision: \"e01b0bc218d420cb496579d38a1e346742f4416f\""))
         #expect(!packageSource.contains("if FileManager.default.fileExists(atPath: localSaneUIPath)"))
     }
 
@@ -33,7 +33,7 @@ struct NavigationSourceTests {
             "SaneHosts.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
             "SaneHosts.xcworkspace/xcshareddata/swiftpm/Package.resolved"
         ]
-        let expectedRevision = "\"revision\" : \"e5d476741efedbf86d76f7df65970692cc96ff88\""
+        let expectedRevision = "\"revision\" : \"e01b0bc218d420cb496579d38a1e346742f4416f\""
 
         for relativePath in resolvedPaths {
             let resolvedSource = try String(

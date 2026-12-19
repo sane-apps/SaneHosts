@@ -54,8 +54,8 @@ public enum ProtectionUXCopy {
         locked ? lockedRequirement : authenticationRequirement
     }
 
-    public static let deactivationImpact = "Turning it off removes this profile’s rules while leaving standard hosts entries."
-    public static let quickDeactivationImpact = "Removes profile rules; keeps standard hosts entries"
+    public static let deactivationImpact = "Turning it off removes this profile’s rules and leaves every other line of your hosts file alone."
+    public static let quickDeactivationImpact = "Removes profile rules; leaves your other lines alone"
 }
 
 @MainActor
@@ -150,6 +150,7 @@ public struct MainView: View {
             if !selectedProfileIDs.isEmpty {
                 selectedPreset = nil
             }
+            activationWarning = loadProblem()
         }
         .alert("Action Failed", isPresented: .constant(activationError != nil)) {
             Button("OK") { activationError = nil }

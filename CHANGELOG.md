@@ -5,17 +5,28 @@ All notable changes to SaneHosts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.31] - 2026-12-18
+## [1.1.31] - 2026-12-19
 
-The welcome guide no longer closes by itself on first launch when SaneHosts is already unlocked. Quit also works while SaneHosts is asking you to confirm something. When a list updates, SaneHosts now keeps both the IPv4 and the IPv6 block you added by hand for the same site.
+**SaneHosts now leaves your own hosts lines alone.** Versions up to 1.1.30 rewrote the whole hosts file. Lines that you or other programs had added, such as a VPN or Docker, could be removed, and so could comments. SaneHosts now changes only its own section and keeps every other line word for word. If you are missing lines, the first copy SaneHosts ever made is in `/etc/hosts.sanehosts.backup`. From now on, dated copies are also kept in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
+
+- Turn Off Protection does nothing when nothing is on.
+- A hosts file that can't be read is never written over, and your profiles still show.
+- A full disk or a power cut while the password prompt is used can no longer leave half a hosts file.
+- The built-in blocklists can only block. If your own list starts sending sites to another address, SaneHosts asks first. The weekly update leaves such lines out.
+- Edits to the active profile apply right away, and SaneHosts tells you if they could not be applied.
+- List updates keep the lines you edited, and keep IPv4 and IPv6 lines for the same site.
+- Search covers every entry of a large profile.
+- A protection level is no longer made with lists missing. SaneHosts names the list that did not download.
+- Deleting several entries asks first. A copy of the profile is kept before that and before each list update.
+- Exporting several profiles no longer replaces files with the same name.
+- When something can't be saved, the window stays open and says why.
+- Blocking now stops when the trial ends, as the app says it does.
+- The welcome guide no longer closes by itself on first launch when SaneHosts is already unlocked.
+- Quit works while SaneHosts is asking you to confirm something.
 
 ## [1.1.30] - 2026-12-17
 
 This update no longer sends anonymous usage counts. The welcome screen's privacy page now says so. SaneHosts also has a new, sharper app icon.
-
----
-
-## [Unreleased]
 
 - Setapp build only: it now installs its own helper
   (`com.mrsane.SaneHosts-setapp.SaneHostsHelper`) that accepts only the Setapp

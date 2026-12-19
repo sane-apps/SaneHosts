@@ -133,12 +133,19 @@ struct ProtectionLockTests {
 
     @Test("A cancelled prompt stops Turn Off Protection before anything is written")
     func cancelledPromptStopsDeactivate() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let profile = try await mac.store.create(name: "Mine")
+        try await mac.turnOn(profile)
+        let before = try mac.hostsText()
+
         try await withLock(enabled: true, authAnswer: false) { log in
             await #expect(throws: HostsServiceError.self) {
-                try await ProtectionController.deactivate()
+                try await mac.turnOff()
             }
             #expect(log.reasons == ["turn off protection"])
-            #expect(!HostsService.shared.isWriting)
+            let after = try mac.hostsText()
+            #expect(after == before)
         }
     }
 }

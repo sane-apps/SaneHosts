@@ -129,6 +129,7 @@ struct AddEntrySheet: View {
     @State private var hostname = ""
     @State private var comment = ""
     @State private var isValid = false
+    @State private var saveError: String?
 
     private let parser = HostsParser()
 
@@ -164,6 +165,9 @@ struct AddEntrySheet: View {
 
             if !isValid, !hostname.isEmpty {
                 SheetErrorRow(message: "Invalid IP address or hostname")
+            }
+            if let saveError {
+                SheetErrorRow(message: saveError)
             }
 
             HStack(spacing: 12) {
@@ -206,8 +210,12 @@ struct AddEntrySheet: View {
         )
 
         Task {
-            try? await store.addEntry(entry, to: profile)
-            dismiss()
+            do {
+                try await store.addEntry(entry, to: profile)
+                dismiss()
+            } catch {
+                saveError = HostsServiceError.saveErrorMessage(for: error)
+            }
         }
     }
 
@@ -229,6 +237,7 @@ struct EditEntrySheet: View {
     @State private var hostname: String
     @State private var comment: String
     @State private var isValid = true
+    @State private var saveError: String?
 
     private let parser = HostsParser()
 
@@ -274,6 +283,9 @@ struct EditEntrySheet: View {
             if !isValid {
                 SheetErrorRow(message: "Invalid IP address or hostname")
             }
+            if let saveError {
+                SheetErrorRow(message: saveError)
+            }
 
             HStack(spacing: 12) {
                 Spacer()
@@ -311,10 +323,16 @@ struct EditEntrySheet: View {
         updated.ipAddress = ipAddress
         updated.hostnames = hostname.split(separator: " ").map(String.init)
         updated.comment = sanitizedComment.isEmpty ? nil : sanitizedComment
+        // It is the customer's line now; a list update must not undo it.
+        updated.isUserAdded = true
 
         Task {
-            try? await store.updateEntry(updated, in: profile)
-            dismiss()
+            do {
+                try await store.updateEntry(updated, in: profile)
+                dismiss()
+            } catch {
+                saveError = HostsServiceError.saveErrorMessage(for: error)
+            }
         }
     }
 

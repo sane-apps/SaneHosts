@@ -13,7 +13,9 @@ public enum HostsSanitizer {
 public enum HostsContentValidator {
     private static let maxHostsFileBytes = 25 * 1024 * 1024
 
-    public static func validate(_ content: String) throws {
+    /// `kept` holds the lines that are in the hosts file already. SaneHosts did
+    /// not write them, so they pass as they are.
+    public static func validate(_ content: String, keeping kept: Set<String> = []) throws {
         guard content.utf8.count <= maxHostsFileBytes else {
             throw ValidationError.tooLarge
         }
@@ -22,9 +24,9 @@ public enum HostsContentValidator {
         }
 
         let parser = HostsParser()
-        for line in content.components(separatedBy: .newlines) {
+        for line in HostsFileText.lines(of: content) {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#"), !kept.contains(line) else { continue }
 
             let contentBeforeComment = trimmed
                 .split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
@@ -128,6 +130,11 @@ public struct HostEntry: Identifiable, Codable, Equatable, Hashable, Sendable {
             }
         }
         return line
+    }
+
+    /// Blocks a site. Anything else sends it to another address.
+    var isBlocking: Bool {
+        HostAllowlist.blockingAddresses.contains(ipAddress)
     }
 
     /// Check if this is a localhost entry (system-critical)

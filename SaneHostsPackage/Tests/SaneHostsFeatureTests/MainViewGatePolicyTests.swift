@@ -68,7 +68,7 @@ struct MainViewGatePolicyTests {
 
         #expect(source.contains("SANEHOSTS_CUSTOMER_UI_FIXTURE"))
         #expect(source.contains("hasExpiredProTrial"))
-        #expect(source.contains("deactivateProfile()"))
+        #expect(source.contains("ProtectionController.deactivate(requireUnlock: false"))
     }
 
     @Test("Trial countdown copy is short and tactful")
@@ -83,7 +83,7 @@ struct MainViewGatePolicyTests {
         #expect(ProtectionUXCopy.turnOffActionTitle == "Turn Off Protection…")
         #expect(ProtectionUXCopy.activePersistence == "Protection stays active when SaneHosts is closed or quit.")
         #expect(ProtectionUXCopy.authenticationRequirement == "Allow SaneHosts in Login Items once. After that, switching profiles does not ask for your password each time.")
-        #expect(ProtectionUXCopy.deactivationImpact == "Turning it off removes this profile’s rules while leaving standard hosts entries.")
+        #expect(ProtectionUXCopy.deactivationImpact == "Turning it off removes this profile’s rules and leaves every other line of your hosts file alone.")
         #expect(!ProtectionUXCopy.deactivationImpact.localizedCaseInsensitiveContains("original hosts file"))
         #expect(ProtectionUXCopy.authenticationRequirement(locked: false) == ProtectionUXCopy.authenticationRequirement)
         #expect(ProtectionUXCopy.authenticationRequirement(locked: true).contains("Touch ID or your Mac password"))
@@ -540,7 +540,7 @@ struct RuntimeResourcePolicyTests {
         #expect(mainSource.contains("defer { isActivating = false }"))
         #expect(mainSource.contains("ProtectionController.activate(profile)"))
         #expect(mainSource.contains("ProtectionController.deactivate()"))
-        #expect(controllerSource.contains("do {\n            try await store.deactivate()\n        } catch {\n            try await store.deactivate()\n        }"))
+        #expect(controllerSource.contains("do {\n                try await store.deactivate()\n            } catch {\n                try await store.deactivate()\n            }"))
         #expect(controllerSource.contains("do {\n            try await store.markAsActive(profile: profile)\n        } catch {\n            try await store.markAsActive(profile: profile)\n        }"))
     }
 
@@ -572,7 +572,7 @@ struct RuntimeResourcePolicyTests {
         let controllerSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Services/ProtectionController.swift"))
         let storeSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Services/ProfileStore.swift"))
 
-        #expect(controllerSource.contains("let fullProfile = try await store.fullProfile(for: profile)"))
+        #expect(controllerSource.contains("let fullProfile = try await store.fullProfile(for: store.latest(profile))"))
         #expect(controllerSource.contains("try await hosts.activateProfile(\n            fullProfile,"))
         #expect(mainSource.contains("let fullProfile = try await store.fullProfile(for: profile)\n                    let content = store.exportProfile(fullProfile)"))
         #expect(storeSource.contains("let sourceProfile = try await fullProfile(for: profile)"))

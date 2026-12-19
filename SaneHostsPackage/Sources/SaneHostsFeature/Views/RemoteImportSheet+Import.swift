@@ -190,7 +190,7 @@ extension RemoteImportSheet {
 
                 let sources = BlocklistCatalog.all.filter { selectedSources.contains($0.id) }
                 var allEntries: [HostEntry] = []
-                var seenHostnames: Set<String> = []
+                var seenLines: Set<String> = []
                 let maxImportedEntries = 500_000
 
                 for (index, source) in sources.enumerated() {
@@ -203,7 +203,7 @@ extension RemoteImportSheet {
 
                     for entry in remoteFile.entries {
                         guard allEntries.count < maxImportedEntries else { break }
-                        if seenHostnames.insert(BlocklistMerge.key(for: entry)).inserted {
+                        if seenLines.insert(BlocklistMerge.lineKey(for: entry)).inserted {
                             allEntries.append(entry)
                         }
                     }

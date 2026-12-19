@@ -1,12 +1,24 @@
 import Foundation
 
 /// Combines blocklists into one entry list. Two entries count as the same
-/// when they name the same hostnames, in any order.
+/// when they point the same hostnames, in any order, at the same place.
 public enum BlocklistMerge {
     public static let maxEntries = 500_000
 
     public static func key(for entry: HostEntry) -> String {
         entry.hostnames.map { $0.lowercased() }.sorted().joined(separator: ",")
+    }
+
+    /// `0.0.0.0` and `127.0.0.1` both block over IPv4, `::` and `::1` over IPv6,
+    /// and lists use either. An IPv4 and an IPv6 line are never the same line.
+    static func lineKey(for entry: HostEntry) -> String {
+        let address = entry.ipAddress.lowercased()
+        let target = if HostAllowlist.blockingAddresses.contains(address) {
+            address.contains(":") ? "block6" : "block4"
+        } else {
+            address
+        }
+        return "\(target) \(key(for: entry))"
     }
 
     /// Compares what two entry lists would write, ignoring entry IDs and order.
@@ -22,7 +34,7 @@ public enum BlocklistMerge {
 
         for entry in entries {
             guard unique.count < limit else { break }
-            if seen.insert(key(for: entry)).inserted {
+            if seen.insert(lineKey(for: entry)).inserted {
                 unique.append(entry)
             }
         }
@@ -48,11 +60,16 @@ public enum BlocklistMerge {
     /// off.
     public static func refreshed(previous: [HostEntry], fresh: [HostEntry], limit: Int = maxEntries) -> [HostEntry] {
         let freshHostnames = Set(fresh.flatMap { $0.hostnames.map { $0.lowercased() } })
-        var disabledKeys = Set<String>()
+        var previousLines = Set<String>()
+        var disabledLines = Set<String>()
+        var disabledSites = Set<String>()
         var customEntries: [HostEntry] = []
         for entry in previous {
+            let line = lineKey(for: entry)
+            previousLines.insert(line)
             if !entry.isEnabled {
-                disabledKeys.insert(key(for: entry))
+                disabledLines.insert(line)
+                disabledSites.insert(key(for: entry))
             }
             guard !entry.isSystemEntry else { continue }
             if entry.isUserAdded {
@@ -77,25 +94,36 @@ public enum BlocklistMerge {
         var merged: [HostEntry] = []
         merged.reserveCapacity(min(customEntries.count + fresh.count, limit))
         var seenExact = Set<String>()
-        var seenHostnames = Set<String>()
+        var customSites = Set<String>()
         for entry in customEntries {
             guard merged.count < limit else { return merged }
             let hostKey = key(for: entry)
             if seenExact.insert(exactKey(for: entry, hostKey: hostKey)).inserted {
-                seenHostnames.insert(hostKey)
+                customSites.insert(hostKey)
                 merged.append(entry)
             }
         }
+        var seenLines = Set<String>()
         for var entry in fresh {
             guard merged.count < limit else { break }
-            let hostKey = key(for: entry)
-            guard seenHostnames.insert(hostKey).inserted else { continue }
-            if disabledKeys.contains(hostKey) {
+            let site = key(for: entry)
+            let line = lineKey(for: entry)
+            guard !customSites.contains(site), seenLines.insert(line).inserted else { continue }
+            // A site the user turned off stays off when the list adds its IPv6 line.
+            if disabledLines.contains(line) || (disabledSites.contains(site) && !previousLines.contains(line)) {
                 entry.isEnabled = false
             }
             merged.append(entry)
         }
         return merged
+    }
+
+    /// Lines in `fresh` that send a site to another address and were not in `previous`.
+    static func newRedirects(previous: [HostEntry], fresh: [HostEntry]) -> [HostEntry] {
+        let candidates = fresh.filter { !$0.isBlocking }
+        guard !candidates.isEmpty else { return [] }
+        let known = Set(previous.map(lineKey))
+        return candidates.filter { !known.contains(lineKey(for: $0)) }
     }
 
     private static func exactKey(for entry: HostEntry, hostKey: String) -> String {

@@ -98,53 +98,60 @@ enum SaneHostsRuntimeEnvironment {
 
 @MainActor
 private struct AppleScriptHostsWriteFallback: HostsPrivilegedWriteFallback {
-    func writeHostsFile(content: String) async throws -> HostsPrivilegedWriteResult {
+    func writeHostsFile(_ plan: HostsWritePlan) async throws -> HostsPrivilegedWriteResult {
         do {
-            try HostsContentValidator.validate(content)
+            try HostsContentValidator.validate(plan.content, keeping: plan.linesAlreadyThere)
         } catch {
             throw HostsServiceError.invalidContent
         }
 
-        let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sanehosts-\(UUID().uuidString).hosts")
+        let newFile = try privateTemporaryFile(Data(plan.content.utf8))
+        defer { try? FileManager.default.removeItem(at: newFile) }
+        let expectedFile = try plan.replacing.map(privateTemporaryFile)
+        defer { expectedFile.map { try? FileManager.default.removeItem(at: $0) } }
 
-        try? FileManager.default.removeItem(at: tempURL)
-
-        do {
-            try content.write(to: tempURL, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tempURL.path)
-        } catch {
-            throw HostsServiceError.tempFileWriteFailed(error.localizedDescription)
-        }
-
-        let tempPath = tempURL.path
-        guard tempPath.allSatisfy({ $0.isASCII && !$0.isNewline }) else {
-            try? FileManager.default.removeItem(at: tempURL)
-            throw HostsServiceError.tempFileWriteFailed("Temp path contains unsafe characters")
-        }
-
-        let escapedPath = tempPath
+        // The hosts file is swapped in whole, and only if it is still the one that was read.
+        let swap = HostsPasswordRoute.command(newFile: newFile.path, expectedFile: expectedFile?.path)
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
 
         let script = """
-        set applyResult to do shell script "cp " & quoted form of "\(escapedPath)" & " /etc/hosts && if /usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder; then /usr/bin/printf dns-refreshed; else /usr/bin/printf dns-refresh-failed; fi" with administrator privileges
+        set applyResult to do shell script "\(swap); if /usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder; then /usr/bin/printf dns-refreshed; else /usr/bin/printf dns-refresh-failed; fi" with administrator privileges
         return applyResult
         """
 
         let result = await runAppleScript(script)
-        try? FileManager.default.removeItem(at: tempURL)
 
         if !result.success {
-            // -128 is AppleScript's "User canceled": the person closed the
-            // password prompt, which must stay quiet like any other cancel.
-            if result.errorNumber == -128 {
+            switch result.errorNumber {
+            case -128:
+                // AppleScript's "User canceled": the person closed the
+                // password prompt, which must stay quiet like any other cancel.
                 throw HostsServiceError.userCancelled
+            case HostsPasswordRoute.changedMeanwhileCode:
+                throw HostsServiceError.changedMeanwhile
+            case HostsPasswordRoute.backupFailedCode:
+                throw HostsServiceError.copyFailed("the first copy could not be made")
+            default:
+                throw HostsServiceError.writePermissionDenied(result.error ?? "Unknown error")
             }
-            throw HostsServiceError.writePermissionDenied(result.error ?? "Unknown error")
         }
 
         return HostsPrivilegedWriteResult(didRefreshDNSCache: result.output == "dns-refreshed")
+    }
+
+    private func privateTemporaryFile(_ data: Data) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sanehosts-\(UUID().uuidString).hosts")
+        guard url.path.allSatisfy({ $0.isASCII && !$0.isNewline }) else {
+            throw HostsServiceError.tempFileWriteFailed("Temp path contains unsafe characters")
+        }
+        do {
+            try data.write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            throw HostsServiceError.tempFileWriteFailed(error.localizedDescription)
+        }
+        return url
     }
 
     private func runAppleScript(_ script: String) async -> (success: Bool, output: String?, error: String?, errorNumber: Int?) {
@@ -396,20 +403,30 @@ struct SaneHostsAppCommands: Commands {
                 Task { @MainActor in
                     do {
                         if let warning = try await ProtectionController.deactivate() {
-                            print(warning)
+                            showAlert("Protection Is Off", warning)
                         }
                     } catch {
                         if let message = HostsServiceError.actionErrorMessage(
                             for: error,
                             action: "Couldn’t turn off protection"
                         ) {
-                            print(message)
+                            showAlert("Protection Is Still On", message)
                         }
                     }
                 }
             }
             .keyboardShortcut("d", modifiers: [.command, .shift])
         }
+    }
+
+    /// The command works with every window closed, so the alert stands alone.
+    @MainActor
+    private func showAlert(_ title: String, _ message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     private func openMainWindowThen(_ action: @escaping @MainActor () -> Void) {

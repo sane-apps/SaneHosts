@@ -13,6 +13,7 @@ struct NewProfileSheet: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var name = ""
     @State private var selectedColor: ProfileColor = .blue
+    @State private var error: String?
 
     var body: some View {
         VStack(spacing: 24) {
@@ -54,6 +55,10 @@ struct NewProfileSheet: View {
                 }
             }
 
+            if let error {
+                SheetErrorRow(message: error)
+            }
+
             HStack(spacing: 12) {
                 Spacer()
                 Button("Cancel") {
@@ -64,9 +69,11 @@ struct NewProfileSheet: View {
 
                 Button("Create") {
                     Task {
-                        if let profile = try? await store.create(name: name, colorTag: selectedColor) {
-                            onCreated(profile)
+                        do {
+                            try await onCreated(store.create(name: name, colorTag: selectedColor))
                             dismiss()
+                        } catch {
+                            self.error = error.localizedDescription
                         }
                     }
                 }
@@ -92,6 +99,7 @@ struct TemplatePickerSheet: View {
     let onCreated: (Profile) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var error: String?
 
     var body: some View {
         VStack(spacing: 24) {
@@ -101,13 +109,19 @@ struct TemplatePickerSheet: View {
                 ForEach(ProfileTemplate.allCases, id: \.name) { template in
                     TemplateRow(template: template) {
                         Task {
-                            if let profile = try? await store.create(name: template.name, from: template) {
-                                onCreated(profile)
+                            do {
+                                try await onCreated(store.create(name: template.name, from: template))
                                 dismiss()
+                            } catch {
+                                self.error = error.localizedDescription
                             }
                         }
                     }
                 }
+            }
+
+            if let error {
+                SheetErrorRow(message: error)
             }
 
             Button("Cancel") {
