@@ -315,7 +315,10 @@ struct SaneHostsApp: App {
                                     ("network", "DNS cache flush")
                                 ],
                                 proFeatures: Self.welcomeProFeatures,
-                                licenseService: licenseService
+                                licenseService: licenseService,
+                                // The licence turns on just after launch (always in Setapp); that is
+                                // not a purchase, so it must not close the welcome by itself.
+                                autoDismissOnPro: false
                             )
                         }
                 }
@@ -484,18 +487,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func allowQuitWhileSheetIsOpen() {
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(sheetWillOpen(_:)),
-            name: NSWindow.willBeginSheetNotification,
+            selector: #selector(windowDidUpdate(_:)),
+            name: NSWindow.didUpdateNotification,
             object: nil
         )
     }
 
-    @objc private func sheetWillOpen(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        // The sheet is attached to its window just after this notification.
-        DispatchQueue.main.async {
-            window.sheets.forEach { $0.preventsApplicationTerminationWhenModal = false }
-        }
+    /// Clearing this once as the sheet opens is not enough: macOS switches it back on
+    /// about two seconds later for a confirmation question.
+    @objc private func windowDidUpdate(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow,
+              window.isSheet, window.preventsApplicationTerminationWhenModal else { return }
+        window.preventsApplicationTerminationWhenModal = false
     }
 
     func applicationDidFinishLaunching(_: Notification) {

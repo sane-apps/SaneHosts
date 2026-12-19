@@ -130,6 +130,20 @@ struct MainViewGatePolicyTests {
         #expect(!executorSource.contains("system!('/usr/bin/defaults', 'write'"))
     }
 
+    @Test("The welcome never closes by itself, and Quit works while a question is open")
+    func welcomeStaysAndQuitWorks() throws {
+        let appRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: appRoot.appendingPathComponent("SaneHosts/SaneHostsApp.swift"), encoding: .utf8)
+
+        // The licence turns on just after launch, which the shared welcome takes for a purchase.
+        #expect(source.components(separatedBy: "WelcomeGateView(").count == source.components(separatedBy: "autoDismissOnPro: false").count)
+        // macOS turns the block back on about two seconds after a question opens.
+        #expect(source.contains("name: NSWindow.didUpdateNotification"))
+        #expect(source.contains("window.isSheet, window.preventsApplicationTerminationWhenModal"))
+    }
+
     @Test("Active profile detail and quick action render the truthful protection copy")
     func activeProtectionCopyIsWiredIntoUI() throws {
         let testURL = URL(fileURLWithPath: #filePath)
