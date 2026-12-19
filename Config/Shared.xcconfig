@@ -9,8 +9,8 @@
 PRODUCT_NAME = SaneHosts
 PRODUCT_DISPLAY_NAME = SaneHosts
 PRODUCT_BUNDLE_IDENTIFIER = com.mrsane.SaneHosts
-MARKETING_VERSION = 1.1.30
-CURRENT_PROJECT_VERSION = 1130
+MARKETING_VERSION = 1.1.31
+CURRENT_PROJECT_VERSION = 1131
 
 // ==========================================
 // Platform Configuration

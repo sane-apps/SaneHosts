@@ -5,6 +5,10 @@ All notable changes to SaneHosts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.31] - 2026-12-18
+
+The welcome guide no longer closes by itself on first launch when SaneHosts is already unlocked. Quit also works while SaneHosts is asking you to confirm something. When a list updates, SaneHosts now keeps both the IPv4 and the IPv6 block you added by hand for the same site.
+
 ## [1.1.30] - 2026-12-17
 
 This update no longer sends anonymous usage counts. The welcome screen's privacy page now says so. SaneHosts also has a new, sharper app icon.
