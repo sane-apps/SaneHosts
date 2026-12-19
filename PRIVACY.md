@@ -2,7 +2,7 @@
 
 > [README](README.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT](DEVELOPMENT.md) · [PRIVACY](PRIVACY.md) · [SECURITY](SECURITY.md)
 
-**Last updated: December 17, 2026**
+**Last updated: December 19, 2026**
 
 SaneHosts is built to keep your hosts data on your Mac. Here is the plain-English version: your profiles and hosts entries stay local, and the app only talks to the network in a few specific cases.
 
@@ -10,7 +10,7 @@ SaneHosts is built to keep your hosts data on your Mac. Here is the plain-Englis
 
 **Your hosts entries and profiles stay on your Mac.** SaneHosts does not upload that data to SaneApps servers.
 
-The app sends no usage counts or analytics, in any edition: direct download or Setapp. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.
+The direct download sends no usage counts or analytics. The Setapp edition tells Setapp that the app is being used, and nothing about what you do with it. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.
 
 ## What We Do Not Collect
 
@@ -19,7 +19,7 @@ SaneHosts does not collect:
 - Your hosts entries or profile contents on SaneApps servers
 - Personal files from your Mac
 - Crash reports
-- Usage counts or analytics
+- Usage counts (except the Setapp edition, as explained above)
 - Your administrator password
 
 ## What Stays On Your Mac

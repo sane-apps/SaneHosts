@@ -41,7 +41,7 @@ Choose from 5 curated protection levels - each bundles the right blocklists for 
 - **macOS Authentication** - Hosts changes require the system authorization flow instead of silent file edits
 - **Crash Resilient** - Automatic backups (3 per profile), corrupted profiles recovered automatically
 - **Native macOS** - Built with SwiftUI, follows system conventions
-- **Privacy-First** - Your hosts data stays on your Mac. No usage counts or analytics; network features are optional
+- **Privacy-First** - Your hosts data stays on your Mac. The direct download sends no usage counts or analytics; network features are optional
 - **Export Profiles** - Save profiles as standard `.hosts` format files
 - **Drag to Reorder** - Organize profiles by dragging in the sidebar
 - **Search & Filter** - Find entries across large profiles (handles 100K+ entries)
@@ -91,7 +91,7 @@ See [sanehosts.com](https://sanehosts.com) for screenshots and demo.
 SaneHosts is designed with privacy in mind:
 - All data stored locally in `~/Library/Application Support/SaneHosts/`
 - No personal content uploaded to SaneApps servers
-- The app sends no usage counts or analytics
+- The direct download sends no usage counts or analytics
 - Network access is limited to remote imports or protection levels you choose, blocklist updates (weekly for the active profile, can be turned off), update checks, license checks, checkout/license delivery when you choose to buy, and privacy-first aggregate website analytics on public pages
 
 See [PRIVACY.md](PRIVACY.md) for details.
