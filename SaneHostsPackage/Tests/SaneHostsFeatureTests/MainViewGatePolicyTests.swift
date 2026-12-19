@@ -139,6 +139,9 @@ struct MainViewGatePolicyTests {
 
         // The licence turns on just after launch, which the shared welcome takes for a purchase.
         #expect(source.components(separatedBy: "WelcomeGateView(").count == source.components(separatedBy: "autoDismissOnPro: false").count)
+        // As the window's only content, the welcome's last button closes the window itself.
+        // Test mode must show the same sheet customers get.
+        #expect(source.components(separatedBy: "WelcomeGateView(").count == 2)
         // macOS turns the block back on about two seconds after a question opens.
         #expect(source.contains("name: NSWindow.didUpdateNotification"))
         #expect(source.contains("window.isSheet, window.preventsApplicationTerminationWhenModal"))

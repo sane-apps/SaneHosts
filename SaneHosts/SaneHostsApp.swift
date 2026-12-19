@@ -259,23 +259,7 @@ struct SaneHostsApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             Group {
-                if SaneHostsRuntimeEnvironment.isCustomerUIFixture, customerUIWelcomeGatePresented {
-                    WelcomeGateView(
-                        appName: "SaneHosts",
-                        appIcon: "network.badge.shield.half.filled",
-                        freeFeatures: [
-                            ("shield.fill", "1 Essentials profile"),
-                            ("plus.circle", "Add/edit/delete host entries"),
-                            ("arrow.triangle.2.circlepath", "Toggle entries on/off"),
-                            ("network", "DNS cache flush")
-                        ],
-                        proFeatures: Self.welcomeProFeatures,
-                        licenseService: licenseService,
-                        autoDismissOnPro: false,
-                        onComplete: { customerUIWelcomeGatePresented = false }
-                    )
-                    .preferredColorScheme(.dark)
-                } else if licenseService.hasExpiredProTrial {
+                if licenseService.hasExpiredProTrial {
                     LicenseGateView(
                         licenseService: licenseService,
                         appIcon: "network.badge.shield.half.filled",
