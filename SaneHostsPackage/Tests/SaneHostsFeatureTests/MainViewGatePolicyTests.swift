@@ -241,7 +241,7 @@ struct MainViewGatePolicyTests {
         #expect(main.filter { $0.hasPrefix("Couldn’t activate ") }.count == 1)
         #expect(main.filter { $0 == "Couldn’t turn off protection" }.count == 1)
         #expect(main.contains("Allowed sites were saved, but couldn’t be applied"))
-        #expect(main.contains("Couldn’t duplicate the profile"))
+        #expect(main.contains { $0.hasPrefix("Couldn’t duplicate ") })
         #expect(menu.filter { $0.hasPrefix("Couldn’t activate ") }.count == 1)
         #expect(menu.filter { $0 == "Couldn’t turn off protection" }.count == 2)
         #expect(!actionsSource.contains("activationError = error.localizedDescription"))

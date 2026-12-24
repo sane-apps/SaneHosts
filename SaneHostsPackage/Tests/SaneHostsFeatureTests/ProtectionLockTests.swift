@@ -22,22 +22,15 @@ struct ProtectionLockTests {
         defaults.set(enabled, forKey: ProtectionLock.enabledKey)
 
         let log = PromptLog()
-        let savedDefaults = ProtectionLock.defaults
-        let savedAuth = ProtectionLock.authenticate
-        let savedNow = ProtectionLock.now
-        ProtectionLock.lastUnlock = nil
-        ProtectionLock.defaults = defaults
-        ProtectionLock.authenticate = { reason in
+        let session = ProtectionLock.Session()
+        session.defaults = defaults
+        session.authenticate = { reason in
             log.reasons.append(reason)
             return authAnswer
         }
-        defer {
-            ProtectionLock.defaults = savedDefaults
-            ProtectionLock.authenticate = savedAuth
-            ProtectionLock.now = savedNow
-            ProtectionLock.lastUnlock = nil
+        try await ProtectionLock.$testSession.withValue(session) {
+            try await body(log)
         }
-        try await body(log)
     }
 
     @Test("Lock off: no prompt, always allowed")
@@ -66,7 +59,7 @@ struct ProtectionLockTests {
     func graceWindow() async throws {
         try await withLock(enabled: true, authAnswer: true) { log in
             var clock = Date(timeIntervalSince1970: 1_000_000)
-            ProtectionLock.now = { clock }
+            ProtectionLock.session.now = { clock }
             #expect(await ProtectionLock.authorize("turn off protection"))
             clock += 119
             #expect(await ProtectionLock.authorize("change Allowed Sites"))
