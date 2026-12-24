@@ -1,3 +1,4 @@
+import AppKit
 import SaneUI
 import SwiftUI
 
@@ -20,6 +21,10 @@ struct ProfileDetailView: View {
     @State private var proUpsellFeature: ProFeature?
     @State private var isUpdatingLists = false
     @State private var notice: DetailNotice?
+    @State private var showingBulkDeleteConfirmation = false
+    /// Every entry of a large profile, read from disk when it is opened. The
+    /// store keeps only the first lines of profiles that are not on screen.
+    @State private var loadedProfile: Profile?
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -84,17 +89,71 @@ struct ProfileDetailView: View {
         }
         .onChange(of: profile.id) { _, _ in
             notice = nil
+            selectedEntries.removeAll()
+            isSelectionMode = false
+        }
+        .task(id: LoadKey(id: profile.id, modifiedAt: profile.modifiedAt, isPartial: profile.hasPartialEntries)) {
+            await loadAllEntries()
+        }
+        .onChange(of: store.applyIssue, initial: true) { _, issue in
+            guard let issue, profile.isActive else { return }
+            show(.warning(issue))
+            store.clearApplyIssue()
+        }
+        .confirmationDialog(
+            "Delete \(selectedEntries.count.formatted()) \(selectedEntries.count == 1 ? "entry" : "entries") from \(profile.name)?",
+            isPresented: $showingBulkDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                deleteSelectedEntries()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("SaneHosts keeps a copy of the profile as it is now in its Backups folder in your Library.")
         }
     }
 
     // MARK: - Computed
 
-    private var filteredEntries: [HostEntry] {
-        if debouncedSearchText.isEmpty {
+    private struct LoadKey: Equatable {
+        let id: UUID
+        let modifiedAt: Date
+        let isPartial: Bool
+    }
+
+    /// False while a large profile is still being read from disk.
+    private var hasAllEntries: Bool {
+        !profile.hasPartialEntries || loadedProfile?.id == profile.id
+    }
+
+    private var entries: [HostEntry] {
+        guard profile.hasPartialEntries, let loadedProfile, loadedProfile.id == profile.id else {
             return profile.entries
         }
+        return loadedProfile.entries
+    }
+
+    private func loadAllEntries() async {
+        guard profile.hasPartialEntries else {
+            loadedProfile = nil
+            return
+        }
+        do {
+            let full = try await store.fullProfile(for: profile)
+            guard !Task.isCancelled else { return }
+            loadedProfile = full
+        } catch {
+            show(.error("Couldn’t read every entry of this profile: \(error.localizedDescription)"))
+        }
+    }
+
+    private var filteredEntries: [HostEntry] {
+        if debouncedSearchText.isEmpty {
+            return entries
+        }
         let query = debouncedSearchText.lowercased()
-        return profile.entries.filter { entry in
+        return entries.filter { entry in
             entry.ipAddress.lowercased().contains(query) ||
                 entry.hostnames.contains { $0.lowercased().contains(query) } ||
                 (entry.comment?.lowercased().contains(query) ?? false)
@@ -130,7 +189,7 @@ struct ProfileDetailView: View {
                         }
                         .buttonStyle(SaneActionButtonStyle(destructive: true))
                         .accessibilityLabel(ProtectionUXCopy.turnOffActionTitle)
-                        .accessibilityHint("Removes this profile’s rules while leaving standard hosts entries")
+                        .accessibilityHint("Removes this profile’s rules and leaves every other line of your hosts file alone")
                     } else {
                         Button {
                             onActivate()
@@ -396,7 +455,7 @@ struct ProfileDetailView: View {
             let matchingCount = matchingEntries.count
             VStack(spacing: 0) {
                 HStack {
-                    if profile.hasPartialEntries, debouncedSearchText.isEmpty {
+                    if !hasAllEntries, debouncedSearchText.isEmpty {
                         Text("Showing \(compactNumber(profile.entries.count)) of \(compactNumber(profile.entryCount)) entries")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.white)
@@ -439,7 +498,7 @@ struct ProfileDetailView: View {
 
                 CompactDivider()
 
-                if matchingCount == 0, !debouncedSearchText.isEmpty {
+                if hasAllEntries, matchingCount == 0, !debouncedSearchText.isEmpty {
                     Text("No entries match “\(debouncedSearchText)”")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.white)
@@ -450,10 +509,10 @@ struct ProfileDetailView: View {
                         .padding(.vertical, 20)
                 }
 
-                if profile.hasPartialEntries, !debouncedSearchText.isEmpty {
+                if !hasAllEntries, !debouncedSearchText.isEmpty {
                     HStack {
                         Spacer()
-                        Text("Searching the loaded preview for this very large profile")
+                        Text("Reading every entry of this large profile…")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.white)
                             .padding(.vertical, 12)
@@ -489,7 +548,7 @@ struct ProfileDetailView: View {
                         .accessibilityAction { toggleSelection(entry) }
                     } else {
                         EntryRow(entry: entry, showToggle: true) {
-                            performEntryChange("Couldn’t change the entry") {
+                            change {
                                 try await store.toggleEntry(entry, in: profile)
                             }
                         }
@@ -536,9 +595,7 @@ struct ProfileDetailView: View {
         Divider()
 
         Button {
-            performEntryChange("Couldn’t change the entry") {
-                try await store.toggleEntry(entry, in: profile)
-            }
+            change { try await store.toggleEntry(entry, in: profile) }
         } label: {
             Label(entry.isEnabled ? "Disable" : "Enable",
                   systemImage: entry.isEnabled ? SaneIcons.entryDisabled : SaneIcons.entryEnabled)
@@ -592,15 +649,31 @@ struct ProfileDetailView: View {
             lineNumber: nil,
             isUserAdded: true
         )
-        performEntryChange("Couldn’t duplicate the entry") {
-            try await store.addEntry(newEntry, to: profile)
-        }
+        change { try await store.addEntry(newEntry, to: profile) }
     }
 
     private func deleteEntry(_ entry: HostEntry) {
-        performEntryChange("Couldn’t delete the entry") {
-            try await store.removeEntry(entry, from: profile)
+        change { try await store.removeEntry(entry, from: profile) }
+    }
+
+    /// Runs an edit and says so when it was not saved.
+    private func change(_ edit: @escaping @MainActor () async throws -> Void, then done: @escaping @MainActor () -> Void = {}) {
+        Task { @MainActor in
+            do {
+                try await edit()
+                done()
+            } catch {
+                if let message = HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t save the change") {
+                    show(.error(message))
+                }
+            }
         }
+    }
+
+    /// Rows picked while the change was being saved stay selected.
+    private func endSelection(_ done: Set<UUID>) {
+        selectedEntries.subtract(done)
+        if selectedEntries.isEmpty { isSelectionMode = false }
     }
 
     // MARK: - Allowlist and Lists
@@ -647,15 +720,16 @@ struct ProfileDetailView: View {
         Task {
             defer { isUpdatingLists = false }
             do {
-                let result = try await BlocklistUpdater.update(target, store: store)
+                let result = try await BlocklistUpdater.update(target, store: store, approveRedirects: askAboutRedirects)
+                let leftOut = result.redirectsLeftOut == 0 ? "" : " \(result.redirectsLeftOut.formatted()) new redirect\(result.redirectsLeftOut == 1 ? " was" : "s were") left out."
                 if let warning = result.warning {
                     show(.warning(warning))
                 } else if result.didChange {
                     let delta = result.newCount - result.previousCount
                     let change = delta == 0 ? "" : (delta > 0 ? " (\(delta.formatted()) added)" : " (\((-delta).formatted()) removed)")
-                    show(.success("Lists updated: \(result.newCount.formatted()) entries\(change)."))
+                    show(.success("Lists updated: \(result.newCount.formatted()) entries\(change).\(leftOut)"))
                 } else {
-                    show(.success("Lists are already up to date."))
+                    show(.success("Lists are already up to date.\(leftOut)"))
                 }
             } catch {
                 if let message = HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t update lists") {
@@ -665,16 +739,14 @@ struct ProfileDetailView: View {
         }
     }
 
-    private func performEntryChange(_ message: String, _ operation: @escaping @MainActor () async throws -> Void) {
-        Task {
-            do {
-                try await operation()
-            } catch {
-                if let detail = HostsServiceError.actionErrorMessage(for: error, action: message) {
-                    show(.error(detail))
-                }
-            }
+    /// A blocklist should only block. When the customer's own list starts
+    /// sending sites to another address, the customer decides.
+    private func askAboutRedirects(_ redirects: [HostEntry]) async -> Bool {
+        let alert = RedirectQuestion.alert(for: redirects, profileName: profile.name)
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else {
+            return alert.runModal() == .alertSecondButtonReturn
         }
+        return await alert.beginSheetModal(for: window) == .alertSecondButtonReturn
     }
 
     private func show(_ newNotice: DetailNotice) {
@@ -705,13 +777,9 @@ struct ProfileDetailView: View {
             return
         }
         let ids = selectedEntries
-        performEntryChange("Couldn’t update the selected entries") {
-            try await store.bulkUpdateEntries(ids: ids, in: profile) { entry in
-                entry.isEnabled = true
-            }
-            selectedEntries.subtract(ids)
-            if selectedEntries.isEmpty { isSelectionMode = false }
-        }
+        change({
+            try await store.bulkUpdateEntries(ids: ids, in: profile) { $0.isEnabled = true }
+        }, then: { endSelection(ids) })
     }
 
     private func bulkDisableSelected() {
@@ -720,13 +788,9 @@ struct ProfileDetailView: View {
             return
         }
         let ids = selectedEntries
-        performEntryChange("Couldn’t update the selected entries") {
-            try await store.bulkUpdateEntries(ids: ids, in: profile) { entry in
-                entry.isEnabled = false
-            }
-            selectedEntries.subtract(ids)
-            if selectedEntries.isEmpty { isSelectionMode = false }
-        }
+        change({
+            try await store.bulkUpdateEntries(ids: ids, in: profile) { $0.isEnabled = false }
+        }, then: { endSelection(ids) })
     }
 
     private func bulkDeleteSelected() {
@@ -734,11 +798,39 @@ struct ProfileDetailView: View {
             proUpsellFeature = .bulkOperations
             return
         }
+        showingBulkDeleteConfirmation = true
+    }
+
+    private func deleteSelectedEntries() {
         let ids = selectedEntries
-        performEntryChange("Couldn’t delete the selected entries") {
-            try await store.bulkRemoveEntries(ids: ids, from: profile)
-            selectedEntries.subtract(ids)
-            if selectedEntries.isEmpty { isSelectionMode = false }
+        change({ try await store.bulkRemoveEntries(ids: ids, from: profile) }, then: { endSelection(ids) })
+    }
+}
+
+enum RedirectQuestion {
+    static let shownLines = 5
+
+    @MainActor
+    static func alert(for redirects: [HostEntry], profileName: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title(count: redirects.count, profileName: profileName)
+        alert.informativeText = details(redirects)
+        alert.addButton(withTitle: "Leave Them Out")
+        alert.addButton(withTitle: "Add Them")
+        return alert
+    }
+
+    static func title(count: Int, profileName: String) -> String {
+        "The list for \(profileName) wants to send \(count.formatted()) \(count == 1 ? "site" : "sites") to another address"
+    }
+
+    static func details(_ redirects: [HostEntry]) -> String {
+        var lines = redirects.prefix(shownLines).map { "\($0.hostnames.joined(separator: " ")) → \($0.ipAddress)" }
+        if redirects.count > shownLines {
+            lines.append("and \((redirects.count - shownLines).formatted()) more")
         }
+        return lines.joined(separator: "\n")
+            + "\n\nA blocklist does not need this. Add them only if you trust whoever keeps the list."
     }
 }

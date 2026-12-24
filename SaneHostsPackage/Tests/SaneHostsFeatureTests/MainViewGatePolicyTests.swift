@@ -68,7 +68,7 @@ struct MainViewGatePolicyTests {
 
         #expect(source.contains("SANEHOSTS_CUSTOMER_UI_FIXTURE"))
         #expect(source.contains("hasExpiredProTrial"))
-        #expect(source.contains("deactivateProfile()"))
+        #expect(source.contains("ProtectionController.deactivate(requireUnlock: false"))
     }
 
     @Test("Trial countdown copy is short and tactful")
@@ -83,7 +83,7 @@ struct MainViewGatePolicyTests {
         #expect(ProtectionUXCopy.turnOffActionTitle == "Turn Off Protection…")
         #expect(ProtectionUXCopy.activePersistence == "Protection stays active when SaneHosts is closed or quit.")
         #expect(ProtectionUXCopy.authenticationRequirement == "Allow SaneHosts in Login Items once. After that, switching profiles does not ask for your password each time.")
-        #expect(ProtectionUXCopy.deactivationImpact == "Turning it off removes this profile’s rules while leaving standard hosts entries.")
+        #expect(ProtectionUXCopy.deactivationImpact == "Turning it off removes this profile’s rules and leaves every other line of your hosts file alone.")
         #expect(!ProtectionUXCopy.deactivationImpact.localizedCaseInsensitiveContains("original hosts file"))
         #expect(ProtectionUXCopy.authenticationRequirement(locked: false) == ProtectionUXCopy.authenticationRequirement)
         #expect(ProtectionUXCopy.authenticationRequirement(locked: true).contains("Touch ID or your Mac password"))
@@ -128,6 +128,23 @@ struct MainViewGatePolicyTests {
         #expect(appSource.contains(".saneWindowContentSize(CGSize(width: 900, height: 650), hugging: false)"))
         #expect(appSource.contains(".frame(minWidth: 860, minHeight: 620)"))
         #expect(!executorSource.contains("system!('/usr/bin/defaults', 'write'"))
+    }
+
+    @Test("The welcome never closes by itself, and Quit works while a question is open")
+    func welcomeStaysAndQuitWorks() throws {
+        let appRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: appRoot.appendingPathComponent("SaneHosts/SaneHostsApp.swift"), encoding: .utf8)
+
+        // The licence turns on just after launch, which the shared welcome takes for a purchase.
+        #expect(source.components(separatedBy: "WelcomeGateView(").count == source.components(separatedBy: "autoDismissOnPro: false").count)
+        // As the window's only content, the welcome's last button closes the window itself.
+        // Test mode must show the same sheet customers get.
+        #expect(source.components(separatedBy: "WelcomeGateView(").count == 2)
+        // macOS turns the block back on about two seconds after a question opens.
+        #expect(source.contains("name: NSWindow.didUpdateNotification"))
+        #expect(source.contains("window.isSheet, window.preventsApplicationTerminationWhenModal"))
     }
 
     @Test("Active profile detail and quick action render the truthful protection copy")
@@ -541,7 +558,7 @@ struct RuntimeResourcePolicyTests {
         #expect(mainSource.contains("defer { isActivating = false }"))
         #expect(mainSource.contains("ProtectionController.activate(profile)"))
         #expect(mainSource.contains("ProtectionController.deactivate()"))
-        #expect(controllerSource.contains("do {\n            try await store.deactivate()\n        } catch {\n            try await store.deactivate()\n        }"))
+        #expect(controllerSource.contains("do {\n                try await store.deactivate()\n            } catch {\n                try await store.deactivate()\n            }"))
         #expect(controllerSource.contains("do {\n            try await store.markAsActive(profile: profile)\n        } catch {\n            try await store.markAsActive(profile: profile)\n        }"))
     }
 
@@ -573,7 +590,7 @@ struct RuntimeResourcePolicyTests {
         let controllerSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Services/ProtectionController.swift"))
         let storeSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Services/ProfileStore.swift"))
 
-        #expect(controllerSource.contains("let fullProfile = try await store.fullProfile(for: profile)"))
+        #expect(controllerSource.contains("let fullProfile = try await store.fullProfile(for: store.latest(profile))"))
         #expect(controllerSource.contains("try await hosts.activateProfile(\n            fullProfile,"))
         #expect(mainSource.contains("let fullProfile = try await store.fullProfile(for: profile)\n                    let content = store.exportProfile(fullProfile)"))
         #expect(storeSource.contains("let sourceProfile = try await fullProfile(for: profile)"))

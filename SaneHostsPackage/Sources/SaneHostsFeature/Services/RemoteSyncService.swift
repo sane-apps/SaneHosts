@@ -69,7 +69,10 @@ public final class RemoteSyncService {
         do {
             let downloaded = try await download(from: url)
             localCopy = downloaded
-            let entries = try await Self.parse(fileAt: downloaded)
+            var entries = try await Self.parse(fileAt: downloaded)
+            if BlocklistCatalog.isBuiltIn(url) {
+                entries.removeAll { !$0.isBlocking }
+            }
             guard !entries.isEmpty else {
                 throw RemoteSyncError.noValidEntries
             }

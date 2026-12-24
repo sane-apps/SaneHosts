@@ -57,10 +57,9 @@ extension MainView {
             if licenseService.isPro {
                 Task {
                     do {
-                        let newProfile = try await store.duplicate(profile: profile)
-                        selectedProfileIDs = [newProfile.id]
+                        selectedProfileIDs = try await [store.duplicate(profile: profile).id]
                     } catch {
-                        activationError = HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t duplicate the profile")
+                        activationError = HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t duplicate \(profile.name)")
                     }
                 }
             } else {
@@ -96,6 +95,22 @@ extension MainView {
             }
         }
         .disabled(profile.isActive)
+    }
+
+    // MARK: - Problems Found While Loading
+
+    /// Says once, in plain words, what the launch could not do.
+    func loadProblem() -> String? {
+        if let issue = store.hostsFileIssue {
+            return "\(issue)\n\nYour profiles are here and can be edited. Protection can’t be changed until the file can be read."
+        }
+        if let name = store.orphanedRulesName {
+            return "Your hosts file still holds SaneHosts rules from “\(name)”, a profile that is no longer here. To remove them, choose View > Turn Off Protection."
+        }
+        if !store.essentialsMissingLists.isEmpty {
+            return "Essentials was made without \(store.essentialsMissingLists.formatted(.list(type: .and))), because the download failed. Open Essentials and choose Update Now to add what is missing."
+        }
+        return nil
     }
 
     // MARK: - Single Profile Actions
@@ -150,9 +165,8 @@ extension MainView {
                 activationError = "Couldn’t save allowed sites: \(error.localizedDescription)"
                 return
             }
-            guard store.activeProfile != nil, !isActivating else { return }
-            isActivating = true
-            defer { isActivating = false }
+            guard store.activeProfile != nil else { return }
+            // Waits its turn when another change is still being written.
             do {
                 activationWarning = try await ProtectionController.reapplyActiveProfile(requireUnlock: false)
             } catch {
@@ -259,9 +273,9 @@ extension MainView {
                 do {
                     for profile in profilesToExport {
                         let fullProfile = try await store.fullProfile(for: profile)
-                        let content = store.exportProfile(fullProfile)
-                        let fileURL = folderURL.appendingPathComponent("\(profile.name).hosts")
-                        try content.write(to: fileURL, atomically: true, encoding: .utf8)
+                        let content = Data(store.exportProfile(fullProfile).utf8)
+                        let fileURL = ExportFile.unusedURL(in: folderURL, profileName: profile.name)
+                        try content.write(to: fileURL, options: .withoutOverwriting)
                     }
                 } catch {
                     activationError = "Failed to export profiles: \(error.localizedDescription)"
@@ -273,5 +287,18 @@ extension MainView {
     func activateFirstSelected() {
         guard let profile = selectedProfiles.first else { return }
         activateProfile(profile)
+    }
+}
+
+enum ExportFile {
+    /// "Work.hosts", then "Work 2.hosts", so no file in the folder is replaced.
+    static func unusedURL(in folder: URL, profileName: String) -> URL {
+        var url = folder.appendingPathComponent("\(profileName).hosts")
+        var number = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("\(profileName) \(number).hosts")
+            number += 1
+        }
+        return url
     }
 }

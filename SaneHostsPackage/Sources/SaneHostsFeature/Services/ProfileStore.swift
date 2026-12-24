@@ -34,7 +34,30 @@ public enum ProfileStoreEssentialsPolicy {
 public final class ProfileStore {
     // MARK: - Shared Instance
 
-    public static let shared = ProfileStore()
+    /// The hosts file every screenshot and test run uses instead of the Mac's own.
+    nonisolated static let fixtureHostsName = "isolated-hosts"
+
+    public static let shared: ProfileStore = {
+        let store = if let root = fixtureStorageRoot() {
+            ProfileStore(storageRootURL: root, systemHostsURL: fixtureHostsURL(in: root))
+        } else {
+            ProfileStore()
+        }
+        store.applyActiveProfile = { store in
+            try await ProtectionController.reapplyActiveProfile(requireUnlock: false, store: store)
+        }
+        return store
+    }()
+
+    /// Screenshot and test runs read and write this file instead of the Mac's own.
+    nonisolated static func fixtureHostsURL(in root: URL) -> URL {
+        let url = root.appendingPathComponent(fixtureHostsName)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try? (HostsFileText.standardLines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        return url
+    }
 
     private nonisolated static let temporaryRoot = FileManager.default.temporaryDirectory
         .appendingPathComponent("SaneHosts-fixture-" + UUID().uuidString, isDirectory: true)
@@ -60,12 +83,12 @@ public final class ProfileStore {
         let files = FileManager.default
         let folder = try files.attributesOfItem(atPath: root.path)
         let file = try files.attributesOfItem(atPath: url.path)
-        guard url.lastPathComponent == "isolated-hosts",
+        guard url.lastPathComponent == fixtureHostsName,
               folder[.type] as? FileAttributeType == .typeDirectory,
               file[.type] as? FileAttributeType == .typeRegular,
               file[.referenceCount] as? Int == 1,
               (file[.size] as? Int64 ?? .max) <= 25 * 1024 * 1024,
-              url.resolvingSymlinksInPath().lastPathComponent == "isolated-hosts"
+              url.resolvingSymlinksInPath().lastPathComponent == fixtureHostsName
         else { throw HostsServiceError.invalidContent }
     }
 
@@ -86,6 +109,27 @@ public final class ProfileStore {
     /// Cleared by the next successful hydration.
     public private(set) var lastHydrationIssue: String?
 
+    /// Why the hosts file could not be read. Profiles still load and can be
+    /// edited, but nothing is written until the file reads again.
+    public private(set) var hostsFileIssue: String?
+
+    /// The hosts file holds rules from a profile this Mac no longer has.
+    public private(set) var orphanedRulesName: String?
+
+    /// Lists that did not download when Essentials was made on first launch.
+    public private(set) var essentialsMissingLists: [String] = []
+
+    /// Set when an edit to the active profile was saved but could not be applied.
+    public private(set) var applyIssue: String?
+
+    /// Writes the active profile to the hosts file again after an edit. Set by
+    /// `shared`; a store made for a test writes nothing unless the test sets it.
+    var applyActiveProfile: (@MainActor (ProfileStore) async throws -> String?)?
+    private var applyTask: Task<Void, Never>?
+    private var needsApply = false
+
+    private let changeQueue = ChangeQueue()
+
     private let fileManager = FileManager.default
     private let parser = HostsParser()
     private var loadTask: Task<Void, Never>?
@@ -97,7 +141,6 @@ public final class ProfileStore {
     private let fixtureEssentials: [HostEntry]?
 
     private let maxBackupsPerProfile = 3
-    private let maxSystemHostsBytes: Int64 = 25 * 1024 * 1024
     private let largeProfilePreviewEntryLimit: Int
     private let largeProfileSummaryThresholdBytes: Int64
 
@@ -116,7 +159,7 @@ public final class ProfileStore {
         }
         profilesDirectoryURL = base.appendingPathComponent("Profiles", isDirectory: true)
         backupsDirectoryURL = base.appendingPathComponent("Backups", isDirectory: true)
-        systemHostsURL = fixture?.appendingPathComponent("isolated-hosts") ?? URL(fileURLWithPath: "/etc/hosts")
+        systemHostsURL = fixture.map(Self.fixtureHostsURL(in:)) ?? URL(fileURLWithPath: "/etc/hosts")
         fixtureEssentials = nil
         largeProfilePreviewEntryLimit = 100
         largeProfileSummaryThresholdBytes = 2 * 1024 * 1024
@@ -164,19 +207,20 @@ public final class ProfileStore {
             logger.debug(" Creating profiles directory...")
             try createProfilesDirectoryIfNeeded(reload: true)
 
-            logger.debug("Loading system hosts...")
-            try await loadSystemHosts()
-            let sysCount = systemEntries.count
-            logger.debug("System hosts loaded: \(sysCount) entries")
+            // An unreadable hosts file must never hide the profiles.
+            let hostsFile = await readSystemHosts()
 
             logger.debug("Loading profiles...")
             try await loadProfiles()
             let profCount = profiles.count
             logger.debug("Loaded \(profCount) profiles")
 
-            if profiles.isEmpty {
+            if profiles.isEmpty, let hostsFile {
                 logger.debug(" First run - checking for existing user hosts entries...")
-                try await migrateExistingSystemHosts()
+                try await migrateExistingSystemHosts(hostsFile)
+            }
+            if let hostsFile {
+                await matchActiveProfile(to: hostsFile)
             }
 
             // Basic must always have the free Essentials profile, even when
@@ -228,8 +272,7 @@ public final class ProfileStore {
                 return
             }
 
-            let essentialsProfile = ProfilePreset.essentials.createProfile(with: entries)
-            _ = try await saveCreatedProfile(essentialsProfile)
+            _ = try await saveCreatedProfile(ProfilePreset.essentials.createProfile(with: entries))
             logger.debug("Essentials profile created with \(entries.count) entries")
         } catch {
             logger.debug("Failed to load Essentials preset: \(error.localizedDescription)")
@@ -253,22 +296,27 @@ public final class ProfileStore {
         }
     }
 
+    /// Nobody chose Essentials on first launch, so it is made from the lists that
+    /// did download and the window names the ones that did not.
     private func loadEssentialsEntries() async throws -> [HostEntry] {
         if let fixtureEssentials { return fixtureEssentials }
-        let local = try await PresetManager.shared.loadEntries(for: .essentials, allowNetworkFetch: false)
-        if !local.isEmpty {
-            return local
+        let local = await PresetManager.shared.availableEntries(for: .essentials, allowNetworkFetch: false)
+        if local.missing.isEmpty {
+            essentialsMissingLists = []
+            return local.entries
         }
-        return try await PresetManager.shared.loadEntries(for: .essentials, allowNetworkFetch: true)
+        let downloaded = await PresetManager.shared.availableEntries(for: .essentials, allowNetworkFetch: true)
+        essentialsMissingLists = downloaded.entries.isEmpty ? [] : downloaded.missing
+        return downloaded.entries
     }
 
+    /// Stops and names the list when one does not download, so a protection
+    /// level never exists with part of its protection missing.
     public func createProfile(from preset: ProfilePreset) async throws {
         logger.debug("Creating profile from preset: \(preset.displayName)")
 
         let entries = try await PresetManager.shared.loadEntries(for: preset)
-        let profile = preset.createProfile(with: entries)
-
-        _ = try await saveCreatedProfile(profile)
+        _ = try await saveCreatedProfile(preset.createProfile(with: entries))
 
         logger.debug("Created \(preset.displayName) with \(entries.count) entries")
     }
@@ -285,28 +333,51 @@ public final class ProfileStore {
         )
     }
 
-    private func loadSystemHosts() async throws {
+    /// Returns nil, and says why in `hostsFileIssue`, when the file can't be read.
+    private func readSystemHosts() async -> HostsFileText? {
         let url = systemHostsURL
         let parser = parser
-        try validateSystemHostsSize()
+        do {
+            let (file, entries) = try await Task.detached(priority: .userInitiated) {
+                let file = try HostsFileText(HostsService.readLiveFile(at: url))
+                let lines = parser.parse(file.outsideLines.joined(separator: "\n"))
+                return (file, parser.extractSystemEntries(from: parser.extractEntries(from: lines)))
+            }.value
+            hostsFileIssue = nil
+            systemEntries = entries
+            return file
+        } catch {
+            logger.error("Hosts file not readable: \(error.localizedDescription)")
+            hostsFileIssue = error.localizedDescription
+            return nil
+        }
+    }
 
-        // Only parse the system entries header, not the full 200K+ line hosts file.
-        // System entries (localhost, broadcasthost) appear before the "# ---- Profile:" marker.
-        let entries = try await Task.detached(priority: .userInitiated) {
-            let content = try String(contentsOf: url, encoding: .utf8)
+    /// The hosts file decides what is really on. If the app stopped between
+    /// writing the file and saving the profile, the two disagree.
+    private func matchActiveProfile(to file: HostsFileText) async {
+        orphanedRulesName = nil
+        guard file.hasSection else { return }
 
-            let headerContent: String = if let markerRange = content.range(of: "# ---- Profile:") {
-                String(content[content.startIndex ..< markerRange.lowerBound])
-            } else {
-                content
+        let match: Profile? = if let id = file.sectionProfileID {
+            profiles.first { $0.id == id }
+        } else if let activeProfile, HostsSanitizer.comment(activeProfile.name) == file.sectionProfileName {
+            activeProfile
+        } else {
+            // Files written before 1.1.31 carry only the name.
+            profiles.first { HostsSanitizer.comment($0.name) == file.sectionProfileName }
+        }
+
+        if let match {
+            guard activeProfile?.id != match.id else { return }
+            do {
+                try await markAsActive(profile: match)
+            } catch {
+                logger.error("Could not mark \(match.name) active: \(error.localizedDescription)")
             }
-
-            let lines = parser.parse(headerContent)
-            let allEntries = parser.extractEntries(from: lines)
-            return parser.extractSystemEntries(from: allEntries)
-        }.value
-
-        systemEntries = entries
+        } else if activeProfile == nil {
+            orphanedRulesName = file.sectionProfileName ?? "another profile"
+        }
     }
 
     private var directoryLoader: ProfileDirectoryLoader {
@@ -351,18 +422,17 @@ public final class ProfileStore {
         }
     }
 
-    /// Migrate existing user entries from /etc/hosts on first run
-    /// Creates an "Existing Entries" profile if any non-system entries are found
-    private func migrateExistingSystemHosts() async throws {
-        let url = systemHostsURL
+    /// On first run, copies the customer's own hosts entries into an "Existing
+    /// Entries" profile. The lines themselves stay in the hosts file.
+    private func migrateExistingSystemHosts(_ file: HostsFileText) async throws {
         let parser = parser
-        try validateSystemHostsSize()
-
-        let userEntries = try await Task.detached(priority: .userInitiated) {
-            let content = try String(contentsOf: url, encoding: .utf8)
-            let lines = parser.parse(content)
-            let allEntries = parser.extractEntries(from: lines)
-            return parser.extractUserEntries(from: allEntries)
+        let userEntries = await Task.detached(priority: .userInitiated) {
+            let lines = parser.parse(file.outsideLines.joined(separator: "\n"))
+            return parser.extractUserEntries(from: parser.extractEntries(from: lines)).map { entry in
+                var own = entry
+                own.isUserAdded = true
+                return own
+            }
         }.value
 
         guard !userEntries.isEmpty else {
@@ -370,9 +440,7 @@ public final class ProfileStore {
             return
         }
 
-        logger.debug(" Found \(userEntries.count) user entries in /etc/hosts, creating backup profile...")
-
-        let backupProfile = Profile(
+        let existing = Profile(
             name: "Existing Entries",
             entries: userEntries,
             isActive: false,
@@ -380,8 +448,7 @@ public final class ProfileStore {
             colorTag: .gray,
             sortOrder: 0
         )
-
-        _ = try await saveCreatedProfile(backupProfile)
+        _ = try await saveCreatedProfile(existing)
         logger.debug(" Created 'Existing Entries' profile with \(userEntries.count) entries")
     }
 
@@ -590,7 +657,7 @@ public final class ProfileStore {
         return candidateName
     }
 
-    /// Keeps the first entry for each set of hostnames.
+    /// Keeps the first entry for each address and set of hostnames.
     public func merge(profiles profilesToMerge: [Profile], name: String) async throws -> Profile {
         let safeName = try sanitizedName(name)
         var allEntries: [HostEntry] = []
@@ -619,8 +686,10 @@ public final class ProfileStore {
 
     public func moveProfiles(from source: IndexSet, to destination: Int) async throws {
         profiles.move(fromOffsets: source, toOffset: destination)
-        for (index, profile) in profiles.enumerated() {
-            if profile.sortOrder != index {
+        let order = profiles.map(\.id)
+        try await oneAtATime {
+            for (index, id) in order.enumerated() {
+                guard let profile = profiles.first(where: { $0.id == id }), profile.sortOrder != index else { continue }
                 var updated = try await fullProfile(for: profile)
                 updated.sortOrder = index
                 try await save(profile: updated)
@@ -649,6 +718,7 @@ public final class ProfileStore {
     }
 
     public func deactivate() async throws {
+        orphanedRulesName = nil
         guard let current = activeProfile else { return }
 
         var deactivated = try await fullProfile(for: current)
@@ -659,108 +729,176 @@ public final class ProfileStore {
         notifyChange()
     }
 
+    // MARK: - One Change at a Time
+
+    /// Runs changes in the order they were asked for. Every change rereads the
+    /// profile inside `body`, so a quick second change never saves an old copy
+    /// over the first. Not reentrant: `body` must not call this again.
+    func oneAtATime<T: Sendable>(_ body: @MainActor () async throws -> T) async rethrows -> T {
+        await changeQueue.wait()
+        defer { changeQueue.leave() }
+        return try await body()
+    }
+
+    /// The saved version of a profile, whatever copy the caller still holds.
+    func latest(_ profile: Profile) -> Profile {
+        profiles.first { $0.id == profile.id } ?? profile
+    }
+
     // MARK: - Entry Management
 
-    /// Edits to the active profile are applied by the next list update, so
-    /// the protection lock covers them too.
     private func unlockIfActive(_ profile: Profile) async throws {
         let isActive = profiles.first { $0.id == profile.id }?.isActive ?? profile.isActive
         guard isActive else { return }
         try await ProtectionController.unlock("change the active profile")
     }
 
-    /// The sheet can outlive its profile snapshot. Re-read the current summary
-    /// after authorization and reject a second change while hydrating a large list.
-    private func editableProfile(_ profile: Profile) async throws -> Profile {
+    /// The one path for edits: unlock, reread, change, save, apply.
+    private func edit(_ profile: Profile, backUpFirst: Bool = false, _ change: @MainActor (inout Profile) throws -> Void) async throws {
         try await unlockIfActive(profile)
-        guard let summary = profiles.first(where: { $0.id == profile.id }) else {
-            throw ProfileStoreError.profileNotFound
+        let isActive = try await oneAtATime {
+            guard let current = profiles.first(where: { $0.id == profile.id }) else {
+                throw ProfileStoreError.profileNotFound
+            }
+            var updated = try await fullProfile(for: current)
+            // A large profile is read from disk; refuse it if either copy moved on.
+            guard latest(current).modifiedAt == current.modifiedAt,
+                  updated.modifiedAt == current.modifiedAt, updated.isActive == current.isActive else {
+                throw ProfileStoreError.saveFailed("The profile changed. Reopen it and try again.")
+            }
+            try change(&updated)
+            if backUpFirst {
+                try backUp(current)
+            }
+            try await save(profile: updated)
+            return updated.isActive
         }
-        let current = try await fullProfile(for: summary)
-        guard profiles.first(where: { $0.id == profile.id })?.modifiedAt == summary.modifiedAt,
-              current.modifiedAt == summary.modifiedAt, current.isActive == summary.isActive else {
-            throw ProfileStoreError.saveFailed("The profile changed. Reopen it and try again.")
+        if isActive {
+            applyEditsSoon()
         }
-        return current
+    }
+
+    /// Several quick edits share one write to the hosts file.
+    private func applyEditsSoon() {
+        guard applyActiveProfile != nil else { return }
+        needsApply = true
+        guard applyTask == nil else { return }
+        applyTask = Task { @MainActor in
+            while needsApply {
+                try? await Task.sleep(for: .milliseconds(400))
+                needsApply = false
+                await applyEdits()
+            }
+            applyTask = nil
+        }
+    }
+
+    private func applyEdits() async {
+        guard let applyActiveProfile else { return }
+        do {
+            applyIssue = try await applyActiveProfile(self)
+        } catch {
+            let reason = HostsServiceError.actionErrorMessage(for: error, action: "") == nil
+                ? "The password prompt was closed."
+                : error.localizedDescription
+            applyIssue = "Your change is saved, but this Mac isn’t using it yet. \(reason) Turn protection off and on again to apply it."
+        }
+    }
+
+    /// Tests wait here instead of guessing how long the write takes.
+    func waitForAppliedEdits() async {
+        await applyTask?.value
+    }
+
+    public func clearApplyIssue() {
+        applyIssue = nil
     }
 
     private func entryIndex(_ id: UUID, in profile: Profile) throws -> Int {
         guard let index = profile.entries.firstIndex(where: { $0.id == id }) else {
-            throw ProfileStoreError.saveFailed("This entry no longer exists. Reopen the list to see the latest version.")
+            throw ProfileStoreError.entryNotFound
         }
         return index
     }
 
     public func addEntry(_ entry: HostEntry, to profile: Profile) async throws {
-        var updated = try await editableProfile(profile)
-        updated.entries.append(entry)
-        try await save(profile: updated)
+        try await edit(profile) { $0.entries.append(entry) }
     }
 
     public func addEntries(_ entries: [HostEntry], to profile: Profile, maxEntries: Int = BlocklistMerge.maxEntries) async throws {
-        var updated = try await editableProfile(profile)
-        updated.entries.append(contentsOf: entries.prefix(maxEntries))
-        try await save(profile: updated)
+        try await edit(profile) { $0.entries.append(contentsOf: entries.prefix(maxEntries)) }
     }
 
     public func removeEntry(_ entry: HostEntry, from profile: Profile) async throws {
-        var updated = try await editableProfile(profile)
-        let index = try entryIndex(entry.id, in: updated)
-        updated.entries.remove(at: index)
-        try await save(profile: updated)
+        try await edit(profile) { _ = try $0.entries.remove(at: entryIndex(entry.id, in: $0)) }
     }
 
+    /// `original` is the row the person started from. If it has changed since,
+    /// the edit is refused instead of replacing the newer one.
     public func updateEntry(_ entry: HostEntry, in profile: Profile, replacing original: HostEntry? = nil) async throws {
-        var updated = try await editableProfile(profile)
-        let index = try entryIndex(entry.id, in: updated)
         let expected = original ?? profile.entries.first { $0.id == entry.id }
-        guard expected == updated.entries[index] else {
-            throw ProfileStoreError.saveFailed("This entry changed. Reopen it before editing again.")
+        try await edit(profile) { updated in
+            let index = try entryIndex(entry.id, in: updated)
+            guard expected == updated.entries[index] else {
+                throw ProfileStoreError.saveFailed("This entry changed. Reopen it before editing again.")
+            }
+            updated.entries[index] = entry
         }
-        updated.entries[index] = entry
-        try await save(profile: updated)
     }
 
     public func toggleEntry(_ entry: HostEntry, in profile: Profile) async throws {
-        var updated = try await editableProfile(profile)
-        let index = try entryIndex(entry.id, in: updated)
-        updated.entries[index].isEnabled.toggle()
-        try await save(profile: updated)
+        try await edit(profile) { try $0.entries[entryIndex(entry.id, in: $0)].isEnabled.toggle() }
     }
 
     /// One disk write for the whole batch.
     public func bulkUpdateEntries(ids: Set<UUID>, in profile: Profile, update: (inout HostEntry) -> Void) async throws {
-        var updated = try await editableProfile(profile)
-        for i in updated.entries.indices {
-            if ids.contains(updated.entries[i].id) {
-                update(&updated.entries[i])
+        try await edit(profile) { updated in
+            for index in updated.entries.indices where ids.contains(updated.entries[index].id) {
+                update(&updated.entries[index])
             }
         }
-
-        try await save(profile: updated)
     }
 
-    /// One disk write for the whole batch.
+    /// One disk write for the whole batch, after a copy of the profile is kept.
     public func bulkRemoveEntries(ids: Set<UUID>, from profile: Profile) async throws {
-        var updated = try await editableProfile(profile)
-        updated.entries.removeAll { ids.contains($0.id) }
-        try await save(profile: updated)
+        try await edit(profile, backUpFirst: true) { $0.entries.removeAll { ids.contains($0.id) } }
+    }
+
+    /// Throws when no copy could be kept; the caller must not go on then.
+    func backUp(_ profile: Profile) throws {
+        guard backupArchive.backup(profile) else {
+            throw ProfileStoreError.backupFailed
+        }
     }
 
     // MARK: - Import/Export
 
     public func exportProfile(_ profile: Profile) -> String {
-        parser.merge(profile: profile, systemEntries: systemEntries)
+        let standard = parser.extractEntries(from: parser.parse(HostsFileText.standardLines.joined(separator: "\n")))
+        return parser.merge(profile: profile, systemEntries: systemEntries.isEmpty ? standard : systemEntries)
+    }
+}
+
+/// A waiting line for changes, first come first served.
+@MainActor
+private final class ChangeQueue {
+    private var isBusy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        guard isBusy else {
+            isBusy = true
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
     }
 
-    private func validateSystemHostsSize() throws {
-        if systemHostsURL.lastPathComponent == "isolated-hosts" {
-            try Self.validateFixtureHosts(systemHostsURL)
-        }
-        let attributes = try fileManager.attributesOfItem(atPath: systemHostsURL.path)
-        let size = attributes[.size] as? Int64 ?? 0
-        guard size <= maxSystemHostsBytes else {
-            throw ProfileStoreError.loadFailed("/etc/hosts is too large to import automatically")
+    /// Hands the turn straight to the next in line.
+    func leave() {
+        if waiting.isEmpty {
+            isBusy = false
+        } else {
+            waiting.removeFirst().resume()
         }
     }
 }

@@ -13,7 +13,7 @@ public struct HostsPrivilegedWriteResult: Equatable, Sendable {
 
 @MainActor
 public protocol HostsPrivilegedWriteFallback {
-    func writeHostsFile(content: String) async throws -> HostsPrivilegedWriteResult
+    func writeHostsFile(_ plan: HostsWritePlan) async throws -> HostsPrivilegedWriteResult
 }
 
 @MainActor
@@ -99,7 +99,12 @@ public enum HostsHelperConstants {
 
     public static let hostsFilePath = "/etc/hosts"
 
-    public static let version = "1.0.1"
+    public static let version = "1.0.2"
+
+    /// From 1.0.2 the helper accepts any line that is already in the hosts file.
+    static func keepsForeignLines(helperVersion: String) -> Bool {
+        helperVersion.compare("1.0.2", options: .numeric) != .orderedAscending
+    }
 
     /// LaunchDaemon plist filename (for SMAppService registration)
     public static var daemonPlistName: String { HostsHelperIdentity.current.daemonPlistName }
@@ -185,12 +190,14 @@ public final class HostsHelperConnection: @unchecked Sendable {
     }
 
     private static let xpcTimeout: TimeInterval = 5
+    /// Up to 500,000 lines are checked and written before the helper answers.
+    private static let writeTimeout: TimeInterval = 60
 
     public func writeHostsFile(content: String) async throws {
         let conn = try getOrCreateConnection()
         let (success, errorMessage): (Bool, String?) = try await withCheckedThrowingContinuation { continuation in
             let guard_ = ContinuationGuard()
-            DispatchQueue.global().asyncAfter(deadline: .now() + Self.xpcTimeout) { [weak self] in
+            DispatchQueue.global().asyncAfter(deadline: .now() + Self.writeTimeout) { [weak self] in
                 guard guard_.claimResume() else { return }
                 self?.invalidate()
                 continuation.resume(throwing: HostsHelperError.connectionFailed)
@@ -243,9 +250,14 @@ public final class HostsHelperConnection: @unchecked Sendable {
     }
 
     public func isHelperRunning() async -> Bool {
+        await runningHelperVersion() != nil
+    }
+
+    /// The version of the helper that is running, or nil when none answers.
+    func runningHelperVersion() async -> String? {
         do {
             let conn = try getOrCreateConnection()
-            let _: String = try await withCheckedThrowingContinuation { continuation in
+            return try await withCheckedThrowingContinuation { continuation in
                 let guard_ = ContinuationGuard()
                 DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [weak self] in
                     guard guard_.claimResume() else { return }
@@ -266,10 +278,9 @@ public final class HostsHelperConnection: @unchecked Sendable {
                     continuation.resume(returning: version)
                 }
             }
-            return true
         } catch {
             invalidate()
-            return false
+            return nil
         }
     }
 }

@@ -350,6 +350,14 @@ public enum BlocklistCatalog {
         )
     ]
 
+    private static let builtInURLs = Set(all.map(\.url))
+
+    /// Our own lists only block. A list that starts sending sites to another
+    /// address has been tampered with, so such lines are dropped.
+    static func isBuiltIn(_ url: URL) -> Bool {
+        builtInURLs.contains(url)
+    }
+
     public static func sources(for category: BlocklistCategory) -> [BlocklistSource] {
         all.filter { $0.category == category }
     }

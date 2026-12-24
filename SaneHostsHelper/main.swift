@@ -75,87 +75,17 @@ class HelperDelegate: NSObject, NSXPCListenerDelegate {
 
 class HostsHelperService: NSObject, HostsHelperProtocol {
     private let hostsPath = "/etc/hosts"
-    private let maxHostsFileBytes = 25 * 1024 * 1024
 
     func writeHostsFile(content: String, reply: @escaping (Bool, String?) -> Void) {
-        logger.info("writeHostsFile called, content length: \(content.count)")
+        logger.info("writeHostsFile called, content length: \(content.utf8.count)")
 
         do {
-            try validateHostsContent(content)
-
-            // Create backup ONLY if it doesn't exist (preserve original system state)
-            let backupPath = "/etc/hosts.sanehosts.backup"
-            if !FileManager.default.fileExists(atPath: backupPath), FileManager.default.fileExists(atPath: hostsPath) {
-                try? FileManager.default.copyItem(atPath: hostsPath, toPath: backupPath)
-                logger.info("Created pristine system backup at \(backupPath)")
-            }
-
-            try content.write(toFile: hostsPath, atomically: true, encoding: .utf8)
-
-            try FileManager.default.setAttributes([
-                .posixPermissions: 0o644,
-                .ownerAccountName: "root",
-                .groupOwnerAccountName: "wheel"
-            ], ofItemAtPath: hostsPath)
-
+            try HostsFileReplacer(hostsPath: hostsPath).replace(with: content)
             logger.info("Successfully wrote hosts file")
             reply(true, nil)
         } catch {
             logger.error("Failed to write hosts file: \(error)")
             reply(false, error.localizedDescription)
-        }
-    }
-
-    private func validateHostsContent(_ content: String) throws {
-        guard content.utf8.count <= maxHostsFileBytes else {
-            throw HostsHelperError.invalidContent("hosts content is too large")
-        }
-        guard !content.contains("\0") else {
-            throw HostsHelperError.invalidContent("hosts content contains NUL bytes")
-        }
-
-        for line in content.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
-
-            let contentBeforeComment = trimmed
-                .split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
-                .first
-                .map(String.init)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let parts = contentBeforeComment.split { $0.isWhitespace }.map(String.init)
-            guard parts.count >= 2, isValidIPAddress(parts[0]) else {
-                throw HostsHelperError.invalidContent("invalid hosts line")
-            }
-            guard parts.dropFirst().allSatisfy(isValidHostname) else {
-                throw HostsHelperError.invalidContent("invalid hostname")
-            }
-        }
-    }
-
-    private func isValidIPAddress(_ string: String) -> Bool {
-        isValidIPv4(string) || isValidIPv6(string)
-    }
-
-    private func isValidIPv4(_ string: String) -> Bool {
-        var address = in_addr()
-        return string.withCString { inet_pton(AF_INET, $0, &address) == 1 }
-    }
-
-    private func isValidIPv6(_ string: String) -> Bool {
-        var address = in6_addr()
-        return string.withCString { inet_pton(AF_INET6, $0, &address) == 1 }
-    }
-
-    private func isValidHostname(_ string: String) -> Bool {
-        guard !string.isEmpty, string.count <= 253 else { return false }
-        let labels = string.split(separator: ".")
-        guard !labels.isEmpty else { return false }
-        return labels.allSatisfy { label in
-            guard label.count <= 63,
-                  let first = label.first,
-                  first.isLetter || first.isNumber else { return false }
-            return label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
         }
     }
 
@@ -215,18 +145,7 @@ class HostsHelperService: NSObject, HostsHelperProtocol {
 // MARK: - Constants
 
 enum HelperConstants {
-    static let version = "1.0.1"
-}
-
-enum HostsHelperError: LocalizedError {
-    case invalidContent(String)
-
-    var errorDescription: String? {
-        switch self {
-        case let .invalidContent(reason):
-            "Refusing to write invalid hosts content: \(reason)"
-        }
-    }
+    static let version = "1.0.2"
 }
 
 // MARK: - Protocol (duplicated for standalone compilation)

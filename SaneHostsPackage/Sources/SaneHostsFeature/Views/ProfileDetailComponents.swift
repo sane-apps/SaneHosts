@@ -118,13 +118,6 @@ struct EntryRow: View {
     }
 }
 
-private func entrySaveMessage(_ error: Error) -> String? {
-    if case let ProfileStoreError.saveFailed(reason) = error {
-        return "Entry not saved. \(reason)"
-    }
-    return HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t save the entry")
-}
-
 // MARK: - Add Entry Sheet
 
 struct AddEntrySheet: View {
@@ -136,9 +129,8 @@ struct AddEntrySheet: View {
     @State private var hostname = ""
     @State private var comment = ""
     @State private var isValid = false
-
+    @State private var saveError: String?
     @State private var isSaving = false
-    @State private var saveFailure: String?
     private let parser = HostsParser()
 
     var body: some View {
@@ -173,8 +165,9 @@ struct AddEntrySheet: View {
 
             if !isValid, !hostname.isEmpty {
                 SheetErrorRow(message: "Invalid IP address or hostname")
-            } else if let saveFailure {
-                SheetErrorRow(message: saveFailure)
+            }
+            if let saveError {
+                SheetErrorRow(message: saveError)
                     .accessibilityIdentifier("entry-save-error")
             }
 
@@ -221,14 +214,14 @@ struct AddEntrySheet: View {
 
         guard !isSaving else { return }
         isSaving = true
-        saveFailure = nil
+        saveError = nil
         Task {
             defer { isSaving = false }
             do {
                 try await store.addEntry(entry, to: profile)
                 dismiss()
             } catch {
-                saveFailure = entrySaveMessage(error)
+                saveError = HostsServiceError.saveErrorMessage(for: error)
             }
         }
     }
@@ -251,9 +244,8 @@ struct EditEntrySheet: View {
     @State private var hostname: String
     @State private var comment: String
     @State private var isValid = true
-
+    @State private var saveError: String?
     @State private var isSaving = false
-    @State private var saveFailure: String?
     private let parser = HostsParser()
 
     init(store: ProfileStore, profile: Profile, entry: HostEntry) {
@@ -301,8 +293,9 @@ struct EditEntrySheet: View {
 
             if !isValid {
                 SheetErrorRow(message: "Invalid IP address or hostname")
-            } else if let saveFailure {
-                SheetErrorRow(message: saveFailure)
+            }
+            if let saveError {
+                SheetErrorRow(message: saveError)
                     .accessibilityIdentifier("entry-save-error")
             }
 
@@ -344,17 +337,19 @@ struct EditEntrySheet: View {
         updated.ipAddress = ipAddress
         updated.hostnames = hostname.split(separator: " ").map(String.init)
         updated.comment = sanitizedComment.isEmpty ? nil : sanitizedComment
+        // It is the customer's line now; a list update must not undo it.
+        updated.isUserAdded = true
 
         guard !isSaving else { return }
         isSaving = true
-        saveFailure = nil
+        saveError = nil
         Task {
             defer { isSaving = false }
             do {
                 try await store.updateEntry(updated, in: profile, replacing: entry)
                 dismiss()
             } catch {
-                saveFailure = entrySaveMessage(error)
+                saveError = HostsServiceError.saveErrorMessage(for: error)
             }
         }
     }

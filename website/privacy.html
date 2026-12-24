@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Privacy Policy - SaneHosts</title>
-    <meta name="description" content="SaneHosts keeps your hosts data on your Mac and sends no usage counts or analytics.">
+    <meta name="description" content="SaneHosts keeps your hosts data on your Mac. The direct download sends no usage counts or analytics.">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
     <link rel="icon" type="image/x-icon" href="favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -12,7 +12,7 @@
     <link rel="canonical" href="https://sanehosts.com/privacy" />
   <meta property="og:type" content="website">
   <meta property="og:title" content="Privacy Policy - SaneHosts">
-  <meta property="og:description" content="SaneHosts keeps your hosts data on your Mac and sends no usage counts or analytics.">
+  <meta property="og:description" content="SaneHosts keeps your hosts data on your Mac. The direct download sends no usage counts or analytics.">
   <meta property="og:url" content="https://sanehosts.com/privacy">
   <meta property="og:image" content="https://sanehosts.com/og-image.png?v=20261208-card">
   <meta property="og:image:secure_url" content="https://sanehosts.com/og-image.png?v=20261208-card">
@@ -23,7 +23,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:url" content="https://sanehosts.com/privacy">
   <meta name="twitter:title" content="Privacy Policy - SaneHosts">
-  <meta name="twitter:description" content="SaneHosts keeps your hosts data on your Mac and sends no usage counts or analytics.">
+  <meta name="twitter:description" content="SaneHosts keeps your hosts data on your Mac. The direct download sends no usage counts or analytics.">
   <meta name="twitter:image" content="https://sanehosts.com/og-image.png?v=20261208-card">
   <meta name="twitter:image:alt" content="SaneHosts preview card for local Mac hosts file control">
   <script type="application/ld+json">
@@ -31,7 +31,7 @@
     "@context": "https://schema.org",
     "@type": "WebPage",
     "name": "Privacy Policy - SaneHosts",
-    "description": "SaneHosts keeps your hosts data on your Mac and sends no usage counts or analytics.",
+    "description": "SaneHosts keeps your hosts data on your Mac. The direct download sends no usage counts or analytics.",
     "url": "https://sanehosts.com/privacy",
     "isPartOf": {
       "@type": "WebSite",
@@ -126,10 +126,10 @@
         <a href="/" class="back-link">← Back to SaneHosts</a>
 
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: December 17, 2026</p>
+        <p class="updated">Last updated: December 19, 2026</p>
 
         <h2>Summary</h2>
-        <p><strong>Your hosts entries and profiles stay on your Mac.</strong> SaneHosts does not upload that data to SaneApps servers. The app sends no usage counts or analytics in any edition: direct download or Setapp. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.</p>
+        <p><strong>Your hosts entries and profiles stay on your Mac.</strong> SaneHosts does not upload that data to SaneApps servers. The direct download sends no usage counts or analytics. The Setapp edition tells Setapp that the app is being used. Setapp links this to your Setapp account and device, and may also receive technical details such as the app and macOS version. It never receives your hosts entries. Earlier versions sent a few anonymous product events, such as app launches and license activation; current versions send none.</p>
 
         <h2>Data Collection</h2>
         <p>The SaneHosts app does not collect:</p>
@@ -137,7 +137,7 @@
             <li>Personal information</li>
             <li>Your hosts entries or profiles on SaneApps servers</li>
             <li>Crash reports</li>
-            <li>Usage counts or analytics</li>
+            <li>Usage counts (except the Setapp edition, as explained above)</li>
             <li>Your admin password</li>
         </ul>
 
@@ -146,6 +146,8 @@
         <ul>
             <li><strong>Profiles:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Profiles/</li>
             <li><strong>Backups:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Backups/</li>
+            <li><strong>Hosts file copies:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Hosts File Copies/, and the first copy in /etc/<wbr>hosts.sanehosts.backup</li>
+            <li><strong>Allowed sites:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>Allowlist.json</li>
             <li><strong>Blocklist cache:</strong> ~/Library/<wbr>Application Support/<wbr>SaneHosts/<wbr>BlocklistCache/</li>
             <li><strong>Preferences:</strong> Standard macOS UserDefaults</li>
         </ul>
@@ -155,9 +157,11 @@
         <p>SaneHosts accesses the network only when:</p>
         <ul>
             <li>You explicitly import a blocklist from a remote URL</li>
+            <li>You open the Import Blocklist window. It checks that each listed source is online.</li>
             <li>You choose a protection level or blocklist that has not already been cached or bundled locally</li>
             <li>You click Update Now on a profile, or the weekly list update runs for your active profile (can be turned off in Settings). It downloads the same blocklist URLs the profile was built from.</li>
             <li>Checking for app updates via Sparkle (can be disabled in Settings)</li>
+            <li>In the Setapp edition, Setapp checks your membership and is told the app is in use.</li>
             <li>Opening checkout through Stripe (Stripe Managed Payments) when you choose to buy, and validating your license key with SaneApps’ license server (<code>license.saneapps.com</code>)</li>
         </ul>
         <p>Your hosts entries and profile contents are not sent to SaneApps.</p>

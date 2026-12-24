@@ -1,6 +1,6 @@
 This folder is for the SaneHosts Setapp lane (Setapp app 2200).
 
-SaneHosts ships two ways: the direct download (Lemon Squeezy license,
+SaneHosts ships two ways: the direct download (SaneApps license key,
 Sparkle updates, bundle ID `com.mrsane.SaneHosts`) and Setapp. The Setapp
 build is a separate app target, `SaneHostsSetapp`, with its own scheme of the
 same name and the `Release-Setapp` configuration. It:
@@ -23,7 +23,7 @@ same name and the `Release-Setapp` configuration. It:
   already had the direct app kept the direct helper, the Setapp app saw it as
   enabled, never installed its own, and the direct helper refused it;
 - uses its own build number (`CURRENT_PROJECT_VERSION` in `Config/Setapp.xcconfig`,
-  1130 now), which must rise with every Setapp upload.
+  1133 now), which must rise with every Setapp upload.
 
 The direct target links neither the Setapp framework nor this key.
 
@@ -40,7 +40,7 @@ Files here:
 Build, sign, notarize and check the archive on the Mini:
 
 ```bash
-./scripts/SaneMaster.rb setapp_package --project "$(pwd)" --app-name SaneHosts --scheme SaneHostsSetapp --version 1.1.29
+./scripts/SaneMaster.rb setapp_package --project "$(pwd)" --app-name SaneHosts --scheme SaneHostsSetapp --version 1.1.31
 ```
 
 Setapp release notes are public customer copy. Keep review-team context in

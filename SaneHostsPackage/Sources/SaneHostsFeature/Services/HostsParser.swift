@@ -191,8 +191,9 @@ public struct HostsParser: Sendable {
 
     // MARK: - Merging
 
-    /// Builds the full /etc/hosts text for a profile. System entries stay
-    /// first; allowed sites are taken out of blocking entries.
+    /// Builds a complete, stand-alone hosts file for export. System entries stay
+    /// first; allowed sites are taken out of blocking entries. The Mac's own
+    /// hosts file is never built this way: see `HostsFileText`.
     public func merge(profile: Profile, systemEntries: [HostEntry], allowlist: HostAllowlist = HostAllowlist()) -> String {
         var lines: [String] = []
 
@@ -220,6 +221,6 @@ public struct HostsParser: Sendable {
         }
         lines.append("# ---- End Profile ----")
 
-        return lines.joined(separator: "\n")
+        return lines.joined(separator: "\n") + "\n"
     }
 }

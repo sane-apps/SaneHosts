@@ -3,13 +3,18 @@ import OSLog
 
 private let logger = Logger(subsystem: "com.mrsane.SaneHosts", category: "HostsService")
 
-/// Reads and writes /etc/hosts. Writes go through the privileged helper
-/// daemon; if it can't be reached, direct builds fall back to an
-/// administrator prompt owned by the app target.
+/// Reads and writes /etc/hosts. Every write starts from the file as it is at
+/// that moment and changes only SaneHosts' own section (`HostsFileText`).
+/// Writes go through the privileged helper daemon; if it can't be reached,
+/// the app falls back to an administrator prompt owned by the app target.
 @MainActor
 @Observable
 public final class HostsService {
-    public static let shared = HostsService()
+    public static let shared: HostsService = {
+        guard let root = ProfileStore.fixtureStorageRoot() else { return HostsService() }
+        _ = ProfileStore.fixtureHostsURL(in: root)
+        return HostsService(fixtureRoot: root)
+    }()
 
     public private(set) var isWriting = false
     public private(set) var lastError: HostsServiceError?
@@ -22,32 +27,85 @@ public final class HostsService {
     /// inside the same administrator-authorized operation as the hosts write.
     private var lastFallbackDNSRefreshSucceeded: Bool?
 
-    private let fixtureRoot: URL?
-    private var hostsURL: URL {
-        fixtureRoot?.appendingPathComponent("isolated-hosts") ?? URL(fileURLWithPath: "/etc/hosts")
-    }
-    private let parser = HostsParser()
+    private let hostsURL: URL
+    private let copies: HostsFileCopies
+    /// Set only for test and screenshot runs, which use their own file.
+    private let directWrite: (@MainActor (String) async throws -> Void)?
     private let helperConnection = HostsHelperConnection()
 
+    nonisolated static let maxHostsFileBytes = 25 * 1024 * 1024
+
     public init() {
-        fixtureRoot = ProfileStore.fixtureStorageRoot()
+        hostsURL = URL(fileURLWithPath: HostsHelperConstants.hostsFilePath)
+        copies = HostsFileCopies(
+            directory: AllowlistStore.storageDirectory().appendingPathComponent(HostsFileCopies.folderName, isDirectory: true)
+        )
+        directWrite = nil
     }
 
-    init(fixtureRoot: URL) {
-        self.fixtureRoot = fixtureRoot
+    init(hostsURL: URL, copiesURL: URL, directWrite: @escaping @MainActor (String) async throws -> Void) {
+        self.hostsURL = hostsURL
+        copies = HostsFileCopies(directory: copiesURL)
+        self.directWrite = directWrite
+    }
+
+    /// Screenshot and test runs work on their own file, never the Mac's. A
+    /// missing or linked file is refused; there is no helper or password route.
+    convenience init(fixtureRoot: URL) {
+        let hosts = fixtureRoot.appendingPathComponent(ProfileStore.fixtureHostsName)
+        self.init(hostsURL: hosts, copiesURL: fixtureRoot.appendingPathComponent(HostsFileCopies.folderName)) { content in
+            try ProfileStore.validateFixtureHosts(hosts)
+            try Data(content.utf8).write(to: hosts, options: .atomic)
+        }
     }
 
     // MARK: - Reading
 
-    public func getSystemEntries() throws -> [HostEntry] {
-        if fixtureRoot != nil { try ProfileStore.validateFixtureHosts(hostsURL) }
-        let content = try String(contentsOf: hostsURL, encoding: .utf8)
-        return parser.extractSystemEntries(from: parser.extractEntries(from: parser.parse(content)))
+    /// The file's bytes, or nil when there is no hosts file. Anything else that
+    /// stops the read throws, so nothing is ever written over a file we could not see.
+    nonisolated static func readLiveFile(at url: URL) throws -> Data? {
+        if url.lastPathComponent == ProfileStore.fixtureHostsName {
+            try ProfileStore.validateFixtureHosts(url)
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            throw HostsServiceError.readFailed(error.localizedDescription)
+        }
+        guard data.count <= maxHostsFileBytes else {
+            throw HostsServiceError.readFailed("it is larger than 25 MB")
+        }
+        return data
+    }
+
+    private func liveText() async throws -> HostsFileText {
+        let url = hostsURL
+        return try await Task.detached(priority: .userInitiated) {
+            try HostsFileText(Self.readLiveFile(at: url))
+        }.value
+    }
+
+    /// True when the hosts file holds anything SaneHosts wrote.
+    public func fileHasSaneHostsRules() async throws -> Bool {
+        try await liveText().hasSaneHostsRules
+    }
+
+    /// True when the hosts file already says exactly what this profile would write.
+    func isApplied(_ profile: Profile, allowlist: HostAllowlist) async throws -> Bool {
+        let url = hostsURL
+        return try await Task.detached(priority: .userInitiated) {
+            let live = try Self.readLiveFile(at: url)
+            return live == Data(HostsFileText(live).text(applying: profile, allowlist: allowlist).utf8)
+        }.value
     }
 
     /// True when the helper daemon is running, so a write needs no password prompt.
     public func canWriteWithoutPrompt() async -> Bool {
-        if fixtureRoot != nil { return (try? ProfileStore.validateFixtureHosts(hostsURL)) != nil }
+        if directWrite != nil {
+            return true
+        }
         #if DEBUG
             if AuthenticationService.debugBypassEnabled {
                 return true
@@ -58,9 +116,16 @@ public final class HostsService {
 
     // MARK: - Writing
 
+    /// Reads the file, lets `change` work on it, keeps a dated copy and writes
+    /// the result. Writes nothing when nothing would change.
+    ///
     /// With `interactive` false the write never falls back to a password
     /// prompt; it fails with `helperUnavailable` instead.
-    public func writeHostsFile(content: String, interactive: Bool = true) async throws {
+    /// - Returns: False when the file already said the right thing.
+    private func rewrite(
+        interactive: Bool,
+        _ change: @escaping @Sendable (HostsFileText) -> String?
+    ) async throws -> Bool {
         guard !isWriting else {
             logger.warning("Write already in progress, skipping concurrent write")
             throw HostsServiceError.writeInProgress
@@ -73,12 +138,42 @@ public final class HostsService {
 
         defer { isWriting = false }
 
-        if fixtureRoot != nil {
-            // The fixture cannot contact a daemon, open an authentication
-            // dialog, or fall back to the production hosts file.
-            try ProfileStore.validateFixtureHosts(hostsURL)
-            try HostsContentValidator.validate(content)
-            try Data(content.utf8).write(to: hostsURL, options: .atomic)
+        let url = hostsURL
+        let copies = copies
+        do {
+            let plan: HostsWritePlan? = try await Task.detached(priority: .userInitiated) {
+                let live = try Self.readLiveFile(at: url)
+                let file = HostsFileText(live)
+                guard let content = change(file), Data(content.utf8) != live else { return nil }
+                let plan = HostsWritePlan(content: content, replacing: live)
+                do {
+                    try HostsContentValidator.validate(content, keeping: plan.linesAlreadyThere)
+                } catch {
+                    throw HostsServiceError.refused(error.localizedDescription)
+                }
+                if let live {
+                    do {
+                        try copies.keep(live)
+                    } catch {
+                        throw HostsServiceError.copyFailed(error.localizedDescription)
+                    }
+                }
+                return plan
+            }.value
+            guard let plan else { return false }
+
+            try await write(plan, interactive: interactive)
+            copies.recordWritten(Data(plan.content.utf8))
+            return true
+        } catch {
+            lastError = error as? HostsServiceError
+            throw error
+        }
+    }
+
+    private func write(_ plan: HostsWritePlan, interactive: Bool) async throws {
+        if let directWrite {
+            try await directWrite(plan.content)
             return
         }
 
@@ -86,39 +181,32 @@ public final class HostsService {
             // Debug bypass - skip auth entirely in debug builds if enabled
             if AuthenticationService.debugBypassEnabled {
                 logger.debug("Bypassing authentication, simulating write")
-                logger.debug("Would write \(content.count) bytes to /etc/hosts")
+                logger.debug("Would write \(plan.content.utf8.count) bytes to /etc/hosts")
                 return
             }
         #endif
 
         do {
-            try await writeViaHelper(content: content)
+            try await writeViaHelper(plan)
             lastWriteUsedHelper = true
-            return
         } catch let error as HostsServiceError {
             // Auth-related errors (userCancelled, authenticationFailed) —
             // user already saw a dialog, do NOT fall back to AppleScript
-            lastError = error
             throw error
         } catch {
             // Only fall through to the app-owned fallback if the helper was
             // unreachable BEFORE any auth dialog was shown (connectionFailed).
             if case HostsHelperError.connectionFailed = error {
                 guard interactive, let fallbackWriter = HostsPrivilegedWriteFallbackRegistry.current() else {
-                    let serviceError = HostsServiceError.helperUnavailable
-                    lastError = serviceError
-                    throw serviceError
+                    throw HostsServiceError.helperUnavailable
                 }
                 logger.info("XPC helper unavailable, using direct-build privileged fallback")
-                let result = try await fallbackWriter.writeHostsFile(content: content)
+                let result = try await fallbackWriter.writeHostsFile(plan)
                 lastFallbackDNSRefreshSucceeded = result.didRefreshDNSCache
-                return
             } else {
                 // Post-auth helper failure (writeFailed, etc.) —
                 // user already authenticated, do NOT show another dialog
-                let serviceError = HostsServiceError.writePermissionDenied(error.localizedDescription)
-                lastError = serviceError
-                throw serviceError
+                throw HostsServiceError.writePermissionDenied(error.localizedDescription)
             }
         }
     }
@@ -129,70 +217,67 @@ public final class HostsService {
     ///
     /// The helper already runs as root and checks the caller is signed
     /// SaneHosts. LocalAuthentication is not repeated on this path.
-    private func writeViaHelper(content: String) async throws {
-        let helperAvailable = await helperConnection.isHelperRunning()
-        guard helperAvailable else {
+    private func writeViaHelper(_ plan: HostsWritePlan) async throws {
+        guard let version = await helperConnection.runningHelperVersion() else {
+            throw HostsHelperError.connectionFailed
+        }
+        // A helper left running from before an update refuses lines other
+        // programs wrote in a shape it does not know. The password route takes them.
+        if !HostsHelperConstants.keepsForeignLines(helperVersion: version),
+           (try? HostsContentValidator.validate(plan.content)) == nil {
+            logger.info("The running helper predates this app and would refuse kept lines")
             throw HostsHelperError.connectionFailed
         }
 
-        try await helperConnection.writeHostsFile(content: content)
+        do {
+            guard try Self.readLiveFile(at: hostsURL) == plan.replacing else {
+                throw HostsServiceError.changedMeanwhile
+            }
+            try await helperConnection.writeHostsFile(content: plan.content)
+        } catch HostsHelperError.connectionFailed where (try? Data(contentsOf: hostsURL)) == Data(plan.content.utf8) {
+            logger.info("The helper's answer was lost, but the file is written")
+        }
         logger.info("Hosts file written via XPC helper")
     }
 
     // MARK: - Profile Operations
 
+    /// Writes this profile's section and leaves every other line alone.
     /// - Returns: A warning when the hosts file was written but the DNS cache refresh failed.
     @discardableResult
     public func activateProfile(
         _ profile: Profile,
-        systemEntries: [HostEntry],
         allowlist: HostAllowlist = HostAllowlist(),
         interactive: Bool = true
     ) async throws -> String? {
-        let mergedContent = parser.merge(profile: profile, systemEntries: systemEntries, allowlist: allowlist)
-        try await writeHostsFile(content: mergedContent, interactive: interactive)
-
-        // Flush DNS cache after successful write.
-        // If flush fails, the hosts file was still updated — return warning instead of throwing.
-        do {
-            try await flushDNSCache()
-        } catch {
-            let warning = "Profile activated, but DNS cache refresh did not complete: \(error.localizedDescription). Restart your browser or restart your Mac if changes are not visible yet."
-            logger.warning("\(warning)")
-            return warning
+        let didWrite = try await rewrite(interactive: interactive) { file in
+            file.text(applying: profile, allowlist: allowlist)
         }
-        return nil
+        return didWrite ? await dnsWarning(after: "Profile activated") : nil
     }
 
-    /// Restores hosts to system-only entries.
+    /// Removes SaneHosts' section and leaves every other line alone.
+    /// Does nothing when the file holds no SaneHosts rules.
     /// - Returns: A warning when the hosts file was written but the DNS cache refresh failed.
     @discardableResult
     public func deactivateProfile() async throws -> String? {
-        let systemEntries = try getSystemEntries()
-
-        var lines: [String] = []
-        lines.append("##")
-        lines.append("# Host Database")
-        lines.append("#")
-        lines.append("# localhost is used to configure the loopback interface")
-        lines.append("# when the system is booting.  Do not change this entry.")
-        lines.append("##")
-
-        for entry in systemEntries {
-            lines.append(entry.hostsFileLine)
+        let didWrite = try await rewrite(interactive: true) { file in
+            file.hasSaneHostsRules ? file.textWithoutSection() : nil
         }
+        return didWrite ? await dnsWarning(after: "Profile deactivated") : nil
+    }
 
-        let content = lines.joined(separator: "\n") + "\n"
-        try await writeHostsFile(content: content)
-
+    /// If the flush fails, the hosts file was still updated: warn instead of throwing.
+    private func dnsWarning(after action: String) async -> String? {
+        guard directWrite == nil else { return nil }
         do {
             try await flushDNSCache()
+            return nil
         } catch {
-            let warning = "Profile deactivated, but DNS cache refresh did not complete: \(error.localizedDescription). Restart your browser or restart your Mac if changes are not visible yet."
+            let warning = "\(action), but DNS cache refresh did not complete: \(error.localizedDescription). Restart your browser or restart your Mac if changes are not visible yet."
             logger.warning("\(warning)")
             return warning
         }
-        return nil
     }
 
     // MARK: - DNS Flush Routing
@@ -203,7 +288,7 @@ public final class HostsService {
     ///   that wrote the hosts file, avoiding an impossible unprivileged HUP.
     /// - Debug path: Uses DNSService.shared.flushCache().
     private func flushDNSCache() async throws {
-        if fixtureRoot != nil { return }
+        if directWrite != nil { return }
         if lastWriteUsedHelper {
             logger.info("Flushing DNS via XPC helper (root)")
             try await helperConnection.flushDNSCache()
@@ -219,6 +304,19 @@ public final class HostsService {
     }
 }
 
+/// One prepared write: the finished text and the exact file it replaces.
+public struct HostsWritePlan: Sendable {
+    public let content: String
+    /// Nil when there was no hosts file.
+    public let replacing: Data?
+
+    /// Lines other programs wrote stay even when SaneHosts would not write them itself.
+    public var linesAlreadyThere: Set<String> {
+        guard let replacing else { return [] }
+        return Set(HostsFileText.lines(of: HostsFileText.decode(replacing)))
+    }
+}
+
 // MARK: - Errors
 
 public enum HostsServiceError: LocalizedError {
@@ -230,6 +328,9 @@ public enum HostsServiceError: LocalizedError {
     case authenticationFailed(String)
     case userCancelled
     case writeInProgress
+    case copyFailed(String)
+    case refused(String)
+    case changedMeanwhile
 
     /// Returns no customer-facing message when the user dismisses macOS
     /// authentication. All real failures remain visible with action context.
@@ -246,6 +347,13 @@ public enum HostsServiceError: LocalizedError {
         return "\(action): \(error.localizedDescription)"
     }
 
+    /// For sheets that stay open: a closed prompt also needs a word there,
+    /// because the typed text was not saved.
+    static func saveErrorMessage(for error: Error) -> String {
+        actionErrorMessage(for: error, action: "Not saved")
+            ?? "Not saved, because the password prompt was closed."
+    }
+
     public var errorDescription: String? {
         switch self {
         case let .tempFileWriteFailed(reason):
@@ -253,7 +361,7 @@ public enum HostsServiceError: LocalizedError {
         case let .writePermissionDenied(reason):
             return "Permission denied: \(reason)"
         case let .readFailed(reason):
-            return "Failed to read hosts file: \(reason)"
+            return "SaneHosts can’t read your hosts file, so it changed nothing: \(reason)"
         case .invalidContent:
             return "Invalid hosts file content"
         case .helperUnavailable:
@@ -264,6 +372,12 @@ public enum HostsServiceError: LocalizedError {
             return "Operation cancelled"
         case .writeInProgress:
             return "A write operation is already in progress. Please wait and try again."
+        case let .copyFailed(reason):
+            return "SaneHosts couldn’t keep a copy of your hosts file, so it changed nothing: \(reason)"
+        case let .refused(reason):
+            return "SaneHosts changed nothing: \(reason)"
+        case .changedMeanwhile:
+            return "Another program changed the hosts file at the same moment. Nothing was written. Please try again."
         }
     }
 }

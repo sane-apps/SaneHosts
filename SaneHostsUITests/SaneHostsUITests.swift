@@ -254,8 +254,19 @@ final class SaneHostsUITests: XCTestCase {
         try entries(home) { $0.count == 2 && !$0[1].isEnabled }
         try button("Enter selection mode", in: app).click()
         try button("Select local.invalid", in: app).click()
-        try button("Delete selected entries", in: app).click()
-        try entries(home) { $0.count == 1 }
+        let question = app.windows.firstMatch.sheets.firstMatch
+        for answer in ["Cancel", "Delete"] {
+            try button("Delete selected entries", in: app).click()
+            let choice = question.buttons[answer].firstMatch
+            guard choice.waitForExistence(timeout: 4), choice.wait(for: \.isHittable, toEqual: true, timeout: 3) else {
+                try capture("diagnostic-bulk-delete", app: app)
+                throw WorkflowError.missing("Bulk delete " + answer)
+            }
+            if answer == "Cancel" { try capture("bulk-delete-question", app: app) }
+            choice.click()
+            XCTAssertTrue(question.waitForNonExistence(timeout: 4))
+            try entries(home) { $0.count == (answer == "Cancel" ? 2 : 1) }
+        }
         try button("Enter selection mode", in: app).click()
         XCTAssertFalse(app.buttons["Delete selected entries"].firstMatch.isEnabled)
         try button("Done selecting", in: app).click()

@@ -38,15 +38,45 @@ struct ProfileBackupArchive: Sendable {
             throw ProfileStoreError.invalidProfileIdentity("Profile changed before deletion")
         }
         guard !identity.isActive else { throw ProfileStoreError.cannotDeleteActive }
-        let micros = UInt64(Date().timeIntervalSince1970 * 1_000_000)
-        let name = "\(profile.id.uuidString)_\(micros)_\(UUID().uuidString).json"
-        let target = backupsDirectoryURL.appendingPathComponent(name, isDirectory: false)
+        let target = newSnapshotURL(for: profile.id)
         guard try stamp(source) == before else {
             throw ProfileStoreError.saveFailed("Profile changed before deletion.")
         }
         try protectPrivateFile(source)
         try fileManager.moveItem(at: source, to: target)
         return target
+    }
+
+    /// Keeps a copy of the saved profile before a change that removes entries.
+    /// - Returns: False when no copy could be made.
+    @discardableResult
+    func backup(_ profile: Profile) -> Bool {
+        let source = profilesDirectoryURL.appendingPathComponent("\(profile.id.uuidString).json", isDirectory: false)
+        let target = newSnapshotURL(for: profile.id)
+        do {
+            try validateDirectories()
+            let before = try stamp(source)
+            try fileManager.copyItem(at: source, to: target)
+            do {
+                try protectPrivateFile(target)
+                guard try stamp(source) == before else {
+                    throw ProfileStoreError.saveFailed("Profile changed while it was being copied.")
+                }
+            } catch {
+                try? fileManager.removeItem(at: target)
+                throw error
+            }
+            trimHistory(keeping: [profile.id: target])
+            return true
+        } catch {
+            logger.error("Profile backup failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func newSnapshotURL(for id: UUID) -> URL {
+        let micros = UInt64(Date().timeIntervalSince1970 * 1_000_000)
+        return backupsDirectoryURL.appendingPathComponent("\(id.uuidString)_\(micros)_\(UUID().uuidString).json", isDirectory: false)
     }
 
     /// A moved file retains its original creation date. Sort by the archive

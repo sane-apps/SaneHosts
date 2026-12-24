@@ -169,18 +169,43 @@ public actor PresetManager {
 
     private init() {}
 
-    /// Network fetches are opt-in so first launch stays local-first.
+    /// Every list of the preset, or an error that names the ones that failed.
     public func loadEntries(for preset: ProfilePreset, allowNetworkFetch: Bool = true) async throws -> [HostEntry] {
-        let allowNetworkFetch = allowNetworkFetch && ProfileStore.fixtureStorageRoot() == nil
-        var allEntries: [HostEntry] = []
+        let (entries, missing) = await availableEntries(for: preset, allowNetworkFetch: allowNetworkFetch)
+        guard missing.isEmpty else {
+            throw PresetError.listsMissing(missing)
+        }
+        return entries
+    }
 
-        for source in preset.blocklistSources {
-            if let entries = try? await loadBlocklist(source: source, allowNetworkFetch: allowNetworkFetch) {
+    /// What could be loaded, and the names of the lists that could not.
+    /// Network fetches are opt-in so first launch stays local-first.
+    func availableEntries(
+        for preset: ProfilePreset,
+        allowNetworkFetch: Bool
+    ) async -> (entries: [HostEntry], missing: [String]) {
+        let mayDownload = allowNetworkFetch && ProfileStore.fixtureStorageRoot() == nil
+        return await Self.collect(preset.blocklistSources) { source in
+            try await self.loadBlocklist(source: source, allowNetworkFetch: mayDownload)
+        }
+    }
+
+    static func collect(
+        _ sources: [BlocklistSource],
+        load: @Sendable (BlocklistSource) async throws -> [HostEntry]
+    ) async -> (entries: [HostEntry], missing: [String]) {
+        var allEntries: [HostEntry] = []
+        var missing: [String] = []
+        for source in sources {
+            // Our own lists only block; see `BlocklistCatalog.isBuiltIn`.
+            let entries = await (try? load(source))?.filter(\.isBlocking) ?? []
+            if entries.isEmpty {
+                missing.append(source.name)
+            } else {
                 allEntries.append(contentsOf: entries)
             }
         }
-
-        return BlocklistMerge.deduplicated(allEntries)
+        return (BlocklistMerge.deduplicated(allEntries), missing)
     }
 
     private func loadBlocklist(source: BlocklistSource, allowNetworkFetch: Bool) async throws -> [HostEntry] {
@@ -279,6 +304,7 @@ public enum PresetError: Error, LocalizedError {
     case networkUnavailable
     case presetNotFound
     case fileTooLarge
+    case listsMissing([String])
 
     public var errorDescription: String? {
         switch self {
@@ -286,6 +312,8 @@ public enum PresetError: Error, LocalizedError {
         case .networkUnavailable: "Network unavailable"
         case .presetNotFound: "Preset not found"
         case .fileTooLarge: "Blocklist file is too large"
+        case let .listsMissing(names):
+            "\(names.formatted(.list(type: .and))) didn’t download, so no profile was made. Check your internet connection and try again."
         }
     }
 }

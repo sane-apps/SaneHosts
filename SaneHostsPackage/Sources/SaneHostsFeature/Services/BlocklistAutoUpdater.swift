@@ -71,7 +71,7 @@ public final class BlocklistAutoUpdater {
         do {
             let result = try await BlocklistUpdater.update(active, interactive: false, store: store)
             defaults.set(now, forKey: Self.lastCheckKey)
-            logger.info("Weekly list update finished: \(result.previousCount) -> \(result.newCount) entries")
+            logger.info("Weekly list update finished: \(result.previousCount) -> \(result.newCount) entries, \(result.redirectsLeftOut) redirects left out")
         } catch {
             logger.error("Weekly list update failed: \(error.localizedDescription, privacy: .public)")
         }

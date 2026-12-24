@@ -12,7 +12,7 @@
 
 SaneHosts is a native macOS app that makes managing your `/etc/hosts` file simple and intuitive. Choose a protection level, activate it, done. No Terminal. No commands. If something breaks, turn off protection.
 
-**Current direct release: 1.1.28.** The Mac app starts with a free 14-day trial. Buy SaneHosts once to keep using all features after the trial.
+**Current direct release: 1.1.31.** The Mac app starts with a free 14-day trial. Buy SaneHosts once to keep using all features after the trial.
 
 ## Features
 
@@ -38,10 +38,11 @@ Choose from 5 curated protection levels - each bundles the right blocklists for 
 - **Merge Profiles** - Combine multiple profiles with automatic deduplication
 - **Automatic DNS Flush** - DNS cache cleared when activating profiles
 - **Menu Bar Access** - Quick profile switching from the menu bar
-- **macOS Authentication** - Hosts changes require the system authorization flow instead of silent file edits
-- **Crash Resilient** - Automatic backups (3 per profile), corrupted profiles recovered automatically
+- **Your Own Lines Stay** - SaneHosts changes only its own section of the hosts file. Lines you or other programs added stay as they are
+- **macOS Authentication** - You approve the SaneHosts helper once in System Settings; until then macOS asks for your password
+- **Profile Copies** - Keeps up to 3 copies of a profile from before you deleted it, deleted several entries or updated its lists
 - **Native macOS** - Built with SwiftUI, follows system conventions
-- **Privacy-First** - Your hosts data stays on your Mac. No usage counts or analytics; network features are optional
+- **Privacy-First** - Your hosts data stays on your Mac. The direct download sends no usage counts or analytics; network features are optional
 - **Export Profiles** - Save profiles as standard `.hosts` format files
 - **Drag to Reorder** - Organize profiles by dragging in the sidebar
 - **Search & Filter** - Find entries across large profiles (handles 100K+ entries)
@@ -91,14 +92,18 @@ See [sanehosts.com](https://sanehosts.com) for screenshots and demo.
 SaneHosts is designed with privacy in mind:
 - All data stored locally in `~/Library/Application Support/SaneHosts/`
 - No personal content uploaded to SaneApps servers
-- The app sends no usage counts or analytics
+- The direct download sends no usage counts or analytics
 - Network access is limited to remote imports or protection levels you choose, blocklist updates (weekly for the active profile, can be turned off), update checks, license checks, checkout/license delivery when you choose to buy, and privacy-first aggregate website analytics on public pages
 
 See [PRIVACY.md](PRIVACY.md) for details.
 
+## Missing Hosts Lines
+
+Versions up to 1.1.30 rewrote the whole hosts file, so lines you or other programs had added could be removed. From 1.1.31, SaneHosts changes only its own section. If you are missing lines, look first in the "Existing Entries" profile: the first time you opened SaneHosts, it saved your own lines there. The file `/etc/hosts.sanehosts.backup` may also hold them. Newer dated copies are in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
+
 ## Security
 
-- Hosts file modifications require admin authentication
+- Hosts file changes need a helper you approve once, or your admin password
 - Code signed and notarized by Apple
 - Hardened runtime enabled
 

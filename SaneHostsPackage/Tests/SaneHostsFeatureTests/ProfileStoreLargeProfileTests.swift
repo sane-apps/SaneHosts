@@ -697,19 +697,19 @@ struct ProfileStoreFixtureIsolationTests {
         let url = fixture.rootURL.appendingPathComponent("isolated-hosts")
         try Data("127.0.0.1 localhost\n::1 localhost\n".utf8).write(to: url, options: .withoutOverwriting)
         let service = HostsService(fixtureRoot: fixture.rootURL)
-        let system = try service.getSystemEntries()
         let profile = Profile(name: "Exercise", entries: [
             HostEntry(ipAddress: "0.0.0.0", hostnames: ["blocked.invalid"])
         ])
-        let warning = try await service.activateProfile(profile, systemEntries: system, interactive: false)
+        let warning = try await service.activateProfile(profile, allowlist: HostAllowlist(), interactive: false)
         #expect(warning == nil)
         let active = try String(contentsOf: url, encoding: .utf8)
         #expect(active.contains("blocked.invalid"))
         #expect(active.contains("localhost"))
-        await #expect(throws: (any Error).self) {
-            try await service.writeHostsFile(content: "invalid\n")
-        }
-        #expect(try String(contentsOf: url, encoding: .utf8) == active)
+        // An address that is not an address never reaches the file, refused or dropped.
+        let bad = Profile(name: "Bad", entries: [HostEntry(ipAddress: "999.0.0.1", hostnames: ["bad.invalid"])])
+        _ = try? await service.activateProfile(bad, interactive: false)
+        let afterBad = try String(contentsOf: url, encoding: .utf8)
+        #expect(!afterBad.contains("999.0.0.1") && afterBad.contains("localhost"))
         let result = try await service.deactivateProfile()
         #expect(result == nil)
         let restored = try String(contentsOf: url, encoding: .utf8)
@@ -723,11 +723,11 @@ struct ProfileStoreFixtureIsolationTests {
         let fixture = try StorageFixture()
         defer { fixture.remove() }
         let service = HostsService(fixtureRoot: fixture.rootURL)
-        #expect(throws: (any Error).self) { _ = try service.getSystemEntries() }
+        await #expect(throws: (any Error).self) { _ = try await service.fileHasSaneHostsRules() }
         let link = fixture.rootURL.appendingPathComponent("isolated-hosts")
         let original = try Data(contentsOf: fixture.systemHostsURL)
         try fixture.fileManager.createSymbolicLink(at: link, withDestinationURL: fixture.systemHostsURL)
-        await #expect(throws: (any Error).self) { try await service.writeHostsFile(content: "127.0.0.1 localhost\n") }
+        await #expect(throws: (any Error).self) { try await service.activateProfile(Profile(name: "Linked", entries: []), interactive: false) }
         #expect(try Data(contentsOf: fixture.systemHostsURL) == original)
     }
 
