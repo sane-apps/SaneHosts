@@ -56,8 +56,11 @@ extension MainView {
         Button {
             if licenseService.isPro {
                 Task {
-                    if let newProfile = try? await store.duplicate(profile: profile) {
+                    do {
+                        let newProfile = try await store.duplicate(profile: profile)
                         selectedProfileIDs = [newProfile.id]
+                    } catch {
+                        activationError = HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t duplicate the profile")
                     }
                 }
             } else {
@@ -200,10 +203,14 @@ extension MainView {
         let idsToDelete = selectedProfiles.filter { !$0.isActive }.map(\.id)
         guard !idsToDelete.isEmpty else { return }
 
-        selectedProfileIDs = []
-        store.deleteProfiles(ids: idsToDelete)
-
-        if let first = store.profiles.first {
+        let removed = store.deleteProfiles(ids: idsToDelete)
+        selectedProfileIDs.subtract(removed)
+        let remaining = Set(idsToDelete).subtracting(removed)
+        if !remaining.isEmpty {
+            activationError = remaining.count == 1
+                ? "One profile couldn’t be moved to Backups. It’s still selected."
+                : "\(remaining.count) profiles couldn’t be moved to Backups. They’re still selected."
+        } else if selectedProfileIDs.isEmpty, let first = store.profiles.first {
             selectedProfileIDs = [first.id]
         }
     }
@@ -213,15 +220,23 @@ extension MainView {
             proUpsellFeature = .duplicateProfile
             return
         }
+        let requested = selectedProfiles
         Task {
-            var newIDs: [UUID] = []
-            for profile in selectedProfiles {
-                if let newProfile = try? await store.duplicate(profile: profile) {
-                    newIDs.append(newProfile.id)
+            var copies = Set<UUID>()
+            var failed = Set<UUID>()
+            for profile in requested {
+                do {
+                    let copy = try await store.duplicate(profile: profile)
+                    copies.insert(copy.id)
+                } catch {
+                    failed.insert(profile.id)
                 }
             }
-            if !newIDs.isEmpty {
-                selectedProfileIDs = Set(newIDs)
+            if !failed.isEmpty {
+                selectedProfileIDs = failed
+                activationError = "Copied \(copies.count) of \(requested.count) profiles. The ones that couldn’t be copied are still selected."
+            } else if !copies.isEmpty {
+                selectedProfileIDs = copies
             }
         }
     }

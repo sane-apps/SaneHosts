@@ -66,7 +66,7 @@ extension RemoteImportSheet {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(SaneActionButtonStyle(prominent: true))
-                .disabled((selectedSources.isEmpty && customURL.isEmpty) || Self.isInsecureURL(customURL))
+                .disabled(!canImport)
             }
         }
     }
@@ -76,10 +76,26 @@ extension RemoteImportSheet {
         url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://")
     }
 
+    nonisolated static func customImportURL(_ input: String, chosenFile: URL?) -> URL? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let chosenFile, chosenFile.isFileURL, chosenFile.absoluteString == value { return chosenFile }
+        guard !value.contains(where: \.isWhitespace), let url = URL(string: value),
+              url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return nil }
+        return url
+    }
+
+    var canImport: Bool {
+        guard !isImporting else { return false }
+        if customURL.isEmpty { return !selectedSources.isEmpty }
+        return Self.customImportURL(customURL, chosenFile: chosenFileURL) != nil
+    }
+
     var customURLStatus: String {
         if error != nil { return "Not imported" }
-        if chosenFileURL != nil { return "File ready to import" }
-        return Self.isInsecureURL(customURL) ? "Use an https:// address" : "Custom URL ready to import"
+        if chosenFileURL != nil { return "Importing this file only" }
+        return Self.customImportURL(customURL, chosenFile: chosenFileURL) != nil
+            ? "Importing this URL only" : "Enter an HTTPS URL or choose a file"
     }
 
     var importButtonTitle: String {
@@ -154,6 +170,7 @@ extension RemoteImportSheet {
                 }
                 .buttonStyle(SaneActionButtonStyle())
                 .accessibilityLabel("Cancel import")
+                .disabled(isSaving)
             }
             .padding(24)
             .background(
@@ -166,32 +183,40 @@ extension RemoteImportSheet {
     // MARK: - Import Logic
 
     func startImport() {
+        guard canImport, let session = importSession else { return }
         let finalName = profileName.isEmpty ? suggestedName : profileName
-        importTask?.cancel()
+        let custom = Self.customImportURL(customURL, chosenFile: chosenFileURL)
+        let selected = selectedSources
+        let sync = RemoteSyncService(session: session)
         isImporting = true
         importProgress = 0
         error = nil
 
         importTask = Task { @MainActor in
             defer {
+                isSaving = false
                 isImporting = false
                 importTask = nil
             }
 
             do {
-                if !customURL.isEmpty, let url = URL(string: customURL.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                if let url = custom {
                     currentImportName = url.isFileURL ? "Reading \(url.lastPathComponent)…" : "Downloading \(url.host ?? "custom")…"
-                    let remoteFile = try await RemoteSyncService.shared.fetch(from: url)
+                    let remoteFile = try await sync.fetch(from: url)
+                    try Task.checkCancellation()
+                    isSaving = true
+                    currentImportName = "Saving profile…"
                     let profile = try await store.createRemote(name: finalName, url: url, entries: remoteFile.entries)
                     onCreated(profile)
                     dismiss()
                     return
                 }
 
-                let sources = BlocklistCatalog.all.filter { selectedSources.contains($0.id) }
+                let sources = BlocklistCatalog.all.filter { selected.contains($0.id) }
+                guard !sources.isEmpty else { throw RemoteSyncError.invalidURL }
                 var allEntries: [HostEntry] = []
                 var seenHostnames: Set<String> = []
-                let maxImportedEntries = 500_000
+                let maxImportedEntries = BlocklistMerge.maxEntries
 
                 for (index, source) in sources.enumerated() {
                     try Task.checkCancellation()
@@ -199,9 +224,13 @@ extension RemoteImportSheet {
                     currentImportName = "Downloading \(source.name)…"
                     importProgress = Double(index) / Double(sources.count)
 
-                    let remoteFile = try await RemoteSyncService.shared.fetch(from: source.url)
+                    let remoteFile = try await sync.fetch(from: source.url)
 
-                    for entry in remoteFile.entries {
+                    for (entryIndex, entry) in remoteFile.entries.enumerated() {
+                        if entryIndex.isMultiple(of: 4096) {
+                            await Task.yield()
+                            try Task.checkCancellation()
+                        }
                         guard allEntries.count < maxImportedEntries else { break }
                         if seenHostnames.insert(BlocklistMerge.key(for: entry)).inserted {
                             allEntries.append(entry)
@@ -209,6 +238,8 @@ extension RemoteImportSheet {
                     }
                 }
 
+                try Task.checkCancellation()
+                isSaving = true
                 importProgress = 1.0
                 currentImportName = "Saving profile…"
 
@@ -231,16 +262,15 @@ extension RemoteImportSheet {
                 dismiss()
 
             } catch {
-                self.error = error.localizedDescription
+                if !Task.isCancelled { self.error = error.localizedDescription }
             }
         }
     }
 
     func cancelImport() {
-        importTask?.cancel()
-        importTask = nil
-        RemoteSyncService.shared.cancel()
-        isImporting = false
-        currentImportName = ""
+        // Once persistence starts, report the actual outcome of the write.
+        guard !isSaving, let importTask else { return }
+        importTask.cancel()
+        currentImportName = "Canceling…"
     }
 }

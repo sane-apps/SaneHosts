@@ -210,10 +210,23 @@ struct MainViewGatePolicyTests {
         )
         let appSource = try String(contentsOf: appRoot.appendingPathComponent("SaneHosts/SaneHostsApp.swift"))
 
-        let mainWindowMappings = actionsSource.components(separatedBy: "HostsServiceError.actionErrorMessage(").count - 1
-        let appAndMenuMappings = appSource.components(separatedBy: "HostsServiceError.actionErrorMessage(").count - 1
-        #expect(mainWindowMappings == 3)
-        #expect(appAndMenuMappings == 3)
+        // Verify the actual paths. A fourth, unrelated mapping used to fail
+        // this check, while replacing a required mapping could mask a regression.
+        func mappedActions(in source: String) -> [String] {
+            source.components(separatedBy: "HostsServiceError.actionErrorMessage(").dropFirst().compactMap { call in
+                let args = call.prefix(while: { $0 != ")" })
+                guard let marker = args.range(of: "action: \"") else { return nil }
+                return String(args[marker.upperBound...].prefix { $0 != "\"" })
+            }
+        }
+        let main = mappedActions(in: actionsSource)
+        let menu = mappedActions(in: appSource)
+        #expect(main.filter { $0.hasPrefix("Couldn’t activate ") }.count == 1)
+        #expect(main.filter { $0 == "Couldn’t turn off protection" }.count == 1)
+        #expect(main.contains("Allowed sites were saved, but couldn’t be applied"))
+        #expect(main.contains("Couldn’t duplicate the profile"))
+        #expect(menu.filter { $0.hasPrefix("Couldn’t activate ") }.count == 1)
+        #expect(menu.filter { $0 == "Couldn’t turn off protection" }.count == 2)
         #expect(!actionsSource.contains("activationError = error.localizedDescription"))
         #expect(!appSource.contains("lastError = \"Failed to activate:"))
     }
@@ -489,6 +502,11 @@ struct RuntimeResourcePolicyTests {
 
         #expect(mainSource.contains("@State var urlCheckTask: Task<Void, Never>?"))
         #expect(mainSource.contains("let concurrencyLimit = 6"))
+        #expect(!mainSource.contains(".onAppear {\n            checkAllURLs()"))
+        #expect(mainSource.contains("Check All"))
+        let importer = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Views/RemoteImportSheet+Import.swift"))
+        #expect(!importer.contains("RemoteSyncService.shared"))
+        #expect(importer.contains("let sync = RemoteSyncService(session: session)"))
         #expect(mainSource.contains("urlCheckTask?.cancel()"))
         #expect(mainSource.contains("group.cancelAll()"))
         #expect(mainSource.contains(".onDisappear"))
@@ -580,7 +598,8 @@ struct RuntimeResourcePolicyTests {
         #expect(summaryLoaderSource.contains("Data(contentsOf: url, options: [.mappedIfSafe])"))
         #expect(!storeSource.contains("String(decoding: data"))
         #expect(!summaryLoaderSource.contains("String(decoding: data"))
-        #expect(importSource.contains("let maxImportedEntries = 500_000"))
+        #expect(BlocklistMerge.maxEntries == 500_000)
+        #expect(importSource.contains("let maxImportedEntries = BlocklistMerge.maxEntries"))
         #expect(importSource.contains("try Task.checkCancellation()"))
         #expect(importSource.contains("guard allEntries.count < maxImportedEntries else { break }"))
     }

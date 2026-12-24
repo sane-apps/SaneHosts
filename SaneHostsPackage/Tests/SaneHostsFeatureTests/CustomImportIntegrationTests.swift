@@ -85,6 +85,35 @@ final class CustomImportIntegrationTests: XCTestCase {
         }
     }
 
+    func testCustomInputCannotFallBackToTheRecommendedLists() {
+        let file = URL(fileURLWithPath: "/tmp/owned hosts.txt")
+        for input in ["", " ", "file:///etc/hosts", "bad url", "ftp://example.invalid/a",
+                      "not-a-url", "https://", "https:///path", "https://a:b@example.invalid/list", "http://example.invalid"] {
+            XCTAssertNil(RemoteImportSheet.customImportURL(input, chosenFile: nil))
+        }
+        XCTAssertEqual(RemoteImportSheet.customImportURL(file.absoluteString, chosenFile: file), file)
+        XCTAssertNil(RemoteImportSheet.customImportURL("file:///tmp/other.txt", chosenFile: file))
+        XCTAssertEqual(RemoteImportSheet.customImportURL("  https://example.invalid/hosts \n", chosenFile: nil)?.host, "example.invalid")
+    }
+
+    @MainActor
+    func testCancelledImportDoesNotStartOrReturnEntries() async throws {
+        let service = RemoteSyncService()
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("cancel-\(UUID()).txt")
+        try Data("0.0.0.0 item.invalid\n".utf8).write(to: source, options: .withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let operation = Task { @MainActor in try await service.fetch(from: source) }
+        operation.cancel()
+        do {
+            _ = try await operation.value
+            XCTFail("A canceled request must not supply a profile")
+        } catch is CancellationError {
+            // Rejected before it could cancel or replace an existing request.
+        }
+        let fresh = try await service.fetch(from: source)
+        XCTAssertEqual(fresh.entryCount, 1)
+    }
+
     @MainActor
     func testImportSheetNeverOffersAnHTTPListTheImporterRefuses() {
         XCTAssertTrue(RemoteImportSheet.isInsecureURL("http://example.com/hosts"))

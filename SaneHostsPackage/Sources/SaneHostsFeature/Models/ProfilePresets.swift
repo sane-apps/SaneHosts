@@ -151,6 +151,9 @@ public actor PresetManager {
     }
 
     private var cachedDataURL: URL {
+        if let root = ProfileStore.fixtureStorageRoot() {
+            return root.appendingPathComponent("BlocklistCache", isDirectory: true)
+        }
         guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             fatalError("Application Support directory unavailable")
         }
@@ -168,6 +171,7 @@ public actor PresetManager {
 
     /// Network fetches are opt-in so first launch stays local-first.
     public func loadEntries(for preset: ProfilePreset, allowNetworkFetch: Bool = true) async throws -> [HostEntry] {
+        let allowNetworkFetch = allowNetworkFetch && ProfileStore.fixtureStorageRoot() == nil
         var allEntries: [HostEntry] = []
 
         for source in preset.blocklistSources {

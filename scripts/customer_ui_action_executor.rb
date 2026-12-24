@@ -65,12 +65,13 @@ class SaneHostsUIActionExecutor
     OptionParser.new do |parser|
       parser.banner = 'Usage: customer_ui_action_executor.rb [--plan | --execute]'
       parser.on('--plan', 'Print the AX/control/readback/artifact plan without touching the GUI') {}
-      parser.on('--execute', 'Run the real Mini action lane') { @execute = true }
+      parser.on('--execute', 'Disabled until every action has real readback evidence') { @execute = true }
     end.parse!(argv)
     @manifest = YAML.safe_load(File.read(MANIFEST), aliases: false)
     @actions = Array(@manifest.fetch('actions')).select { |action| action['release_required'] != false }
     @plans = build_plans
     @owned_processes = []
+    @results = {}
     validate_plan!
   end
 
@@ -78,23 +79,12 @@ class SaneHostsUIActionExecutor
     return puts(JSON.pretty_generate(plan_report)) unless @execute
 
     raise 'Incomplete workflow coverage: this executor copies manifest claims without completing profile/entry CRUD, entitlement states, or isolated hosts writes; it cannot produce release evidence.'
+  end
 
-    require_mini!
-    require_clean_checkout!
-    refuse_competing_gui!
-    prepare_paths!
+  def with_owned_cleanup
     execution_error = nil
     begin
-      prepare_isolated_fixture!
-      compile_ax_driver!
-      validate_screenshot_route!
-      start_live_log!
-      launch_app!
-      load_contract_identity!
-      @actions.each { |action| execute_action!(action) }
-      write_execution_evidence!
-      ingest_evidence!
-      puts @execution_path
+      yield
     rescue StandardError => e
       execution_error = e
     ensure
@@ -108,7 +98,7 @@ class SaneHostsUIActionExecutor
   def plan_report
     {
       app: 'SaneHosts',
-      execution_mode: @execute ? 'executed' : 'not_executed',
+      execution_mode: 'not_executed',
       action_count: @actions.length,
       actions: @actions.map do |action|
         plan = @plans.fetch(action.fetch('id'))
@@ -311,20 +301,12 @@ class SaneHostsUIActionExecutor
   end
 
   def prepare_isolated_fixture!
-    @old_fixed_home = capture_launchctl_env('CFFIXED_USER_HOME')
-    @old_disable_keychain = capture_launchctl_env('SANEAPPS_DISABLE_KEYCHAIN')
-    @old_customer_ui_fixture = capture_launchctl_env('SANEHOSTS_CUSTOMER_UI_FIXTURE')
-    @old_fixture_storage = capture_launchctl_env('SANEHOSTS_FIXTURE_STORAGE')
-    @old_process_fixed_home = ENV['CFFIXED_USER_HOME']
-    ENV['CFFIXED_USER_HOME'] = @fixture_home
-    ENV['SANEHOSTS_CUSTOMER_UI_FIXTURE'] = '1'
-    ENV['SANEHOSTS_FIXTURE_STORAGE'] = @fixture_home
-    system!('launchctl', 'setenv', 'CFFIXED_USER_HOME', @fixture_home)
-    system!('launchctl', 'setenv', 'SANEAPPS_DISABLE_KEYCHAIN', '1')
-    system!('launchctl', 'setenv', 'SANEHOSTS_CUSTOMER_UI_FIXTURE', '1')
-    system!('launchctl', 'setenv', 'SANEHOSTS_FIXTURE_STORAGE', @fixture_home)
-    hosts = File.join(@run_dir, 'isolated-hosts')
-    File.write(hosts, "127.0.0.1 localhost\n0.0.0.0 #{FIXTURE_HOST}\n")
+    # Never publish test settings to the login session. Only the child
+    # process receives this run's fixture settings.
+    hosts = File.join(@fixture_home, 'isolated-hosts')
+    File.open(hosts, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |file|
+      file.write("127.0.0.1 localhost\n0.0.0.0 #{FIXTURE_HOST}\n")
+    end
     @fixture_rel = relative(File.join(@run_dir, 'fixture-state.json'))
     write_json(File.join(ROOT, @fixture_rel), {
       status: 'established',
@@ -358,10 +340,6 @@ class SaneHostsUIActionExecutor
 
     launch_error = nil
     begin
-      unless owner_approved_air?
-        system!('./scripts/SaneMaster.rb', 'test_mode', '--release', '--no-logs', chdir: ROOT)
-        terminate_hosts_processes!
-      end
       launch_app_with_fixture!
     rescue StandardError => e
       launch_error = e
@@ -387,26 +365,16 @@ class SaneHostsUIActionExecutor
     raise 'Live log was not attached before launch' unless @log_started_at
   end
 
-  def terminate_hosts_processes!
-    process_pids('SaneHosts').each do |pid|
-      Process.kill('TERM', pid)
-    rescue Errno::ESRCH
-      next
-    end
-    deadline = Time.now + PROCESS_EXIT_TIMEOUT
-    sleep 0.2 until process_pids('SaneHosts').empty? || Time.now >= deadline
-    process_pids('SaneHosts').each do |pid|
-      Process.kill('KILL', pid)
-    rescue Errno::ESRCH
-      next
-    end
+  def stop_owned_app!
+    @owned_processes.select { |owned| owned[:kind] == :app }.each { |app| terminate_owned_process!(app) }
+    raise 'Another SaneHosts session is open' unless process_pids('SaneHosts').empty?
   end
 
   def launch_app_with_fixture!
     raise 'Air fixture home missing' if @fixture_home.nil? || @fixture_home.empty?
     raise "SaneHosts executable missing: #{APP_EXECUTABLE}" unless File.executable?(APP_EXECUTABLE)
 
-    env = ENV.to_h.merge(
+    env = ENV.to_h.slice('HOME', 'PATH', 'LANG', 'TMPDIR', 'USER', 'LOGNAME', 'SHELL').merge(
       'SANEHOSTS_CUSTOMER_UI_FIXTURE' => '1',
       'SANEHOSTS_FIXTURE_STORAGE' => @fixture_home,
       'SANEAPPS_DISABLE_KEYCHAIN' => '1',
@@ -426,6 +394,7 @@ class SaneHostsUIActionExecutor
       env,
       APP_EXECUTABLE,
       chdir: File.dirname(APP_EXECUTABLE),
+      unsetenv_others: true,
       out: @log_io || :close,
       err: @log_io || :close
     )
@@ -610,7 +579,7 @@ class SaneHostsUIActionExecutor
   end
 
   def relaunch_owned_app!(context)
-    terminate_hosts_processes!
+    stop_owned_app!
     @owned_processes.reject! { |item| item[:kind] == :app }
     launch_app_with_fixture!
     deadline = Time.now + 30
@@ -711,22 +680,6 @@ class SaneHostsUIActionExecutor
             '--json', chdir: ROOT)
   end
 
-  def restore_gui_environment!
-    return unless @fixture_home
-
-    restore_launchctl_env('CFFIXED_USER_HOME', @old_fixed_home)
-    restore_launchctl_env('SANEAPPS_DISABLE_KEYCHAIN', @old_disable_keychain)
-    restore_launchctl_env('SANEHOSTS_CUSTOMER_UI_FIXTURE', @old_customer_ui_fixture)
-    restore_launchctl_env('SANEHOSTS_FIXTURE_STORAGE', @old_fixture_storage)
-    if @old_process_fixed_home
-      ENV['CFFIXED_USER_HOME'] = @old_process_fixed_home
-    else
-      ENV.delete('CFFIXED_USER_HOME')
-    end
-    ENV.delete('SANEHOSTS_CUSTOMER_UI_FIXTURE')
-    ENV.delete('SANEHOSTS_FIXTURE_STORAGE')
-  end
-
   def validate_screenshot_route!
     dependencies = if owner_approved_air?
       [
@@ -803,11 +756,6 @@ class SaneHostsUIActionExecutor
       @log_io&.close
     rescue StandardError => e
       errors << "log handle: #{e.message}"
-    end
-    begin
-      restore_gui_environment!
-    rescue StandardError => e
-      errors << "environment: #{e.message}"
     end
     remaining = owned_processes_alive
     errors << "owned processes remain: #{remaining.map { |item| "#{item[:kind]}=#{item[:pid]}" }.join(', ')}" unless remaining.empty?
@@ -898,15 +846,6 @@ class SaneHostsUIActionExecutor
       error: "#{error.class}: #{error.message}",
       cleanup_error: cleanup_error && "#{cleanup_error.class}: #{cleanup_error.message}"
     })
-  end
-
-  def capture_launchctl_env(key)
-    out, status = Open3.capture2e('launchctl', 'getenv', key)
-    status.success? ? out.chomp : nil
-  end
-
-  def restore_launchctl_env(key, value)
-    value.to_s.empty? ? system('launchctl', 'unsetenv', key) : system('launchctl', 'setenv', key, value)
   end
 
   def git_sha(path)

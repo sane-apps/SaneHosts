@@ -22,6 +22,7 @@ public final class RemoteSyncService {
 
     /// Starting a new fetch cancels the one already running on this instance.
     public func fetch(from url: URL) async throws -> RemoteHostsFile {
+        try Task.checkCancellation()
         currentTask?.cancel()
         let taskID = UUID()
         currentTaskID = taskID
@@ -38,7 +39,13 @@ public final class RemoteSyncService {
             }
         }
 
-        return try await task.value
+        return try await withTaskCancellationHandler {
+            let result = try await task.value
+            try Task.checkCancellation()
+            return result
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     public func cancel() {
@@ -84,7 +91,13 @@ public final class RemoteSyncService {
         if url.isFileURL {
             try Self.validateSize(at: url)
             try FileManager.default.copyItem(at: url, to: tempURL)
-            try Self.protect(tempURL)
+            do {
+                try Self.protect(tempURL)
+                try Self.validateSize(at: tempURL)
+            } catch {
+                try? FileManager.default.removeItem(at: tempURL)
+                throw error
+            }
             return tempURL
         }
 

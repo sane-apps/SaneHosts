@@ -34,24 +34,39 @@ public enum ProfileStoreEssentialsPolicy {
 public final class ProfileStore {
     // MARK: - Shared Instance
 
-    public static let shared: ProfileStore = {
-        if let root = fixtureStorageRoot() {
-            return ProfileStore(storageRootURL: root, systemHostsURL: URL(fileURLWithPath: "/etc/hosts"))
-        }
-        return ProfileStore()
-    }()
+    public static let shared = ProfileStore()
 
-    /// Customer-UI fixture must not read the real Application Support tree.
-    /// macOS 26 ignores HOME / CFFIXED_USER_HOME for FileManager user-domain URLs.
+    private nonisolated static let temporaryRoot = FileManager.default.temporaryDirectory
+        .appendingPathComponent("SaneHosts-fixture-" + UUID().uuidString, isDirectory: true)
+
+    /// Never fall back to the live store in a fixture or hosted package test.
+    /// FileManager user-domain URLs can ignore HOME / CFFIXED_USER_HOME.
     nonisolated static func fixtureStorageRoot(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> URL? {
-        guard environment["SANEHOSTS_CUSTOMER_UI_FIXTURE"] == "1" else { return nil }
-        if let path = environment["SANEHOSTS_FIXTURE_STORAGE"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !path.isEmpty {
-            return URL(fileURLWithPath: path, isDirectory: true)
-        }
-        return FileManager.default.temporaryDirectory.appendingPathComponent("sanehosts-customer-ui", isDirectory: true)
+        let hosted = ["XCTestConfigurationFilePath", "XCTestSessionIdentifier", "XCTestBundlePath"]
+            .contains { environment[$0] != nil }
+        guard hosted || environment["SANEHOSTS_CUSTOMER_UI_FIXTURE"] == "1" else { return nil }
+        guard let path = environment["SANEHOSTS_FIXTURE_STORAGE"], path.hasPrefix("/"),
+              !path.contains("\0"), !path.split(separator: "/").contains("..") else { return temporaryRoot }
+        let url = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+        guard url.lastPathComponent == "fixture-home" || url.lastPathComponent.hasPrefix("sanehosts-fixture-")
+        else { return temporaryRoot }
+        return url
+    }
+
+    nonisolated static func validateFixtureHosts(_ url: URL) throws {
+        let root = url.deletingLastPathComponent()
+        let files = FileManager.default
+        let folder = try files.attributesOfItem(atPath: root.path)
+        let file = try files.attributesOfItem(atPath: url.path)
+        guard url.lastPathComponent == "isolated-hosts",
+              folder[.type] as? FileAttributeType == .typeDirectory,
+              file[.type] as? FileAttributeType == .typeRegular,
+              file[.referenceCount] as? Int == 1,
+              (file[.size] as? Int64 ?? .max) <= 25 * 1024 * 1024,
+              url.resolvingSymlinksInPath().lastPathComponent == "isolated-hosts"
+        else { throw HostsServiceError.invalidContent }
     }
 
     private func notifyChange() {
@@ -74,30 +89,12 @@ public final class ProfileStore {
     private let fileManager = FileManager.default
     private let parser = HostsParser()
     private var loadTask: Task<Void, Never>?
-    private let profilesDirectoryOverrideURL: URL?
-    private let backupsDirectoryOverrideURL: URL?
-
-    private var profilesDirectoryURL: URL {
-        if let profilesDirectoryOverrideURL {
-            return profilesDirectoryOverrideURL
-        }
-        guard let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            fatalError("Application Support directory unavailable")
-        }
-        return appSupport.appendingPathComponent("SaneHosts/Profiles", isDirectory: true)
-    }
-
-    private var backupsDirectoryURL: URL {
-        if let backupsDirectoryOverrideURL {
-            return backupsDirectoryOverrideURL
-        }
-        guard let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            fatalError("Application Support directory unavailable")
-        }
-        return appSupport.appendingPathComponent("SaneHosts/Backups", isDirectory: true)
-    }
-
+    @ObservationIgnored private var hasRepairedStorage = false
+    @ObservationIgnored private var pendingWrites = Set<UUID>()
+    private let profilesDirectoryURL: URL
+    private let backupsDirectoryURL: URL
     private let systemHostsURL: URL
+    private let fixtureEssentials: [HostEntry]?
 
     private let maxBackupsPerProfile = 3
     private let maxSystemHostsBytes: Int64 = 25 * 1024 * 1024
@@ -107,9 +104,20 @@ public final class ProfileStore {
     // MARK: - Initialization
 
     public init() {
-        profilesDirectoryOverrideURL = nil
-        backupsDirectoryOverrideURL = nil
-        systemHostsURL = URL(fileURLWithPath: "/etc/hosts")
+        let fixture = Self.fixtureStorageRoot()
+        let base: URL
+        if let fixture {
+            base = fixture
+        } else {
+            guard let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+                fatalError("Application Support directory unavailable")
+            }
+            base = directory.appendingPathComponent("SaneHosts", isDirectory: true)
+        }
+        profilesDirectoryURL = base.appendingPathComponent("Profiles", isDirectory: true)
+        backupsDirectoryURL = base.appendingPathComponent("Backups", isDirectory: true)
+        systemHostsURL = fixture?.appendingPathComponent("isolated-hosts") ?? URL(fileURLWithPath: "/etc/hosts")
+        fixtureEssentials = nil
         largeProfilePreviewEntryLimit = 100
         largeProfileSummaryThresholdBytes = 2 * 1024 * 1024
     }
@@ -118,11 +126,13 @@ public final class ProfileStore {
         storageRootURL: URL,
         systemHostsURL: URL,
         largeProfilePreviewEntryLimit: Int = 100,
-        largeProfileSummaryThresholdBytes: Int64 = 2 * 1024 * 1024
+        largeProfileSummaryThresholdBytes: Int64 = 2 * 1024 * 1024,
+        fixtureEssentials: [HostEntry]? = nil
     ) {
-        profilesDirectoryOverrideURL = storageRootURL.appendingPathComponent("Profiles", isDirectory: true)
-        backupsDirectoryOverrideURL = storageRootURL.appendingPathComponent("Backups", isDirectory: true)
+        profilesDirectoryURL = storageRootURL.appendingPathComponent("Profiles", isDirectory: true)
+        backupsDirectoryURL = storageRootURL.appendingPathComponent("Backups", isDirectory: true)
         self.systemHostsURL = systemHostsURL
+        self.fixtureEssentials = fixtureEssentials
         self.largeProfilePreviewEntryLimit = largeProfilePreviewEntryLimit
         self.largeProfileSummaryThresholdBytes = largeProfileSummaryThresholdBytes
     }
@@ -152,7 +162,7 @@ public final class ProfileStore {
 
         do {
             logger.debug(" Creating profiles directory...")
-            try createProfilesDirectoryIfNeeded()
+            try createProfilesDirectoryIfNeeded(reload: true)
 
             logger.debug("Loading system hosts...")
             try await loadSystemHosts()
@@ -189,18 +199,21 @@ public final class ProfileStore {
         notifyChange()
     }
 
-    private func createProfilesDirectoryIfNeeded() throws {
-        try fileManager.createDirectory(
-            at: profilesDirectoryURL,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        try fileManager.createDirectory(
-            at: backupsDirectoryURL,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        try backupArchive.protectStoragePermissions()
+    private func createProfilesDirectoryIfNeeded(reload: Bool = false) throws {
+        if hasRepairedStorage, !reload { return }
+        let root = profilesDirectoryURL.deletingLastPathComponent()
+        let archive = backupArchive
+        for folder in [root, profilesDirectoryURL, backupsDirectoryURL] {
+            if !fileManager.fileExists(atPath: folder.path) {
+                try fileManager.createDirectory(
+                    at: folder, withIntermediateDirectories: folder == root,
+                    attributes: [.posixPermissions: 0o700]
+                )
+            }
+            try archive.validateRoot(folder)
+        }
+        try archive.protectStoragePermissions()
+        hasRepairedStorage = true
     }
 
     // MARK: - Preset Profiles
@@ -216,8 +229,7 @@ public final class ProfileStore {
             }
 
             let essentialsProfile = ProfilePreset.essentials.createProfile(with: entries)
-            profiles.append(essentialsProfile)
-            try await save(profile: essentialsProfile)
+            _ = try await saveCreatedProfile(essentialsProfile)
             logger.debug("Essentials profile created with \(entries.count) entries")
         } catch {
             logger.debug("Failed to load Essentials preset: \(error.localizedDescription)")
@@ -242,6 +254,7 @@ public final class ProfileStore {
     }
 
     private func loadEssentialsEntries() async throws -> [HostEntry] {
+        if let fixtureEssentials { return fixtureEssentials }
         let local = try await PresetManager.shared.loadEntries(for: .essentials, allowNetworkFetch: false)
         if !local.isEmpty {
             return local
@@ -255,9 +268,7 @@ public final class ProfileStore {
         let entries = try await PresetManager.shared.loadEntries(for: preset)
         let profile = preset.createProfile(with: entries)
 
-        profiles.append(profile)
-        try await save(profile: profile)
-        notifyChange()
+        _ = try await saveCreatedProfile(profile)
 
         logger.debug("Created \(preset.displayName) with \(entries.count) entries")
     }
@@ -310,7 +321,7 @@ public final class ProfileStore {
 
     private func loadProfiles() async throws {
         let loadedProfiles = try await directoryLoader.load { recovered in
-            try? await self.save(profile: recovered)
+            try await self.persist(recovered, creating: true)
         }
 
         profiles = loadedProfiles.sorted { $0.sortOrder < $1.sortOrder || ($0.sortOrder == $1.sortOrder && $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending) }
@@ -321,10 +332,13 @@ public final class ProfileStore {
         guard profile.hasPartialEntries else { return profile }
         let fileURL = profileFileURL(for: profile.id)
         do {
+            let archive = backupArchive
+            try archive.validateDirectories()
+            let original = try archive.stamp(fileURL)
             let fullProfile = try await Task.detached(priority: .userInitiated) {
                 let data = try Data(contentsOf: fileURL)
                 let fullProfile = try JSONDecoder().decode(Profile.self, from: data)
-                guard fullProfile.id == profile.id else {
+                guard fullProfile.id == profile.id, try archive.stamp(fileURL) == original else {
                     throw ProfileStoreError.invalidProfileIdentity("Stored profile ID does not match its summary or filename")
                 }
                 return fullProfile
@@ -367,15 +381,14 @@ public final class ProfileStore {
             sortOrder: 0
         )
 
-        try await save(profile: backupProfile)
-        profiles.append(backupProfile)
+        _ = try await saveCreatedProfile(backupProfile)
         logger.debug(" Created 'Existing Entries' profile with \(userEntries.count) entries")
     }
 
     // MARK: - CRUD Operations
 
     private var nextSortOrder: Int {
-        (profiles.map(\.sortOrder).max() ?? -1) + 1
+        (profiles.lazy.map(\.sortOrder).max() ?? -1) + 1
     }
 
     private func sanitizedName(_ name: String) throws -> String {
@@ -445,14 +458,16 @@ public final class ProfileStore {
 
     private func saveCreatedProfile(_ profile: Profile) async throws -> Profile {
         try createProfilesDirectoryIfNeeded()
-        try await save(profile: profile)
+        try await persist(profile, creating: true)
         insertProfile(profile)
+        notifyChange()
         return profile
     }
 
     private func insertProfile(_ profile: Profile) {
+        let appendInOrder = profiles.last.map { $0.sortOrder < profile.sortOrder } ?? true
         profiles.append(profile)
-        sortProfiles()
+        if !appendInOrder { sortProfiles() }
     }
 
     private func sortProfiles() {
@@ -471,17 +486,10 @@ public final class ProfileStore {
         guard !profile.hasPartialEntries else {
             throw ProfileStoreError.partialProfileRequiresHydration
         }
+        guard profiles.contains(where: { $0.id == profile.id }) else { throw ProfileStoreError.profileNotFound }
         var updatedProfile = profile
         updatedProfile.modifiedAt = Date()
-
-        let profileToSave = updatedProfile
-        let fileURL = profileFileURL(for: profile.id)
-
-        try await Task.detached(priority: .userInitiated) {
-            let data = try JSONEncoder().encode(profileToSave)
-            try data.write(to: fileURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
-        }.value
+        try await persist(updatedProfile, creating: false)
 
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
             profiles[index] = updatedProfile
@@ -492,30 +500,59 @@ public final class ProfileStore {
         notifyChange()
     }
 
+    private func persist(_ profile: Profile, creating: Bool) async throws {
+        guard pendingWrites.insert(profile.id).inserted else {
+            throw ProfileStoreError.saveFailed("This profile is being saved. Wait and try again.")
+        }
+        defer { pendingWrites.remove(profile.id) }
+
+        let archive = backupArchive
+        if !creating { try archive.validateDirectories() }
+        let original = creating ? nil : try archive.stamp(profileFileURL(for: profile.id))
+        try await Task.detached(priority: .userInitiated) {
+            let data = try JSONEncoder().encode(profile)
+            try archive.write(data, id: profile.id, replacing: original)
+        }.value
+    }
+
     public func delete(profile: Profile) async throws {
-        guard !profile.isActive else {
+        guard !pendingWrites.contains(profile.id) else {
+            throw ProfileStoreError.saveFailed("Wait for the profile to finish saving before deleting it.")
+        }
+        guard let current = profiles.first(where: { $0.id == profile.id }) else {
+            throw ProfileStoreError.profileNotFound
+        }
+        guard !profile.isActive, !current.isActive, activeProfile?.id != profile.id else {
             throw ProfileStoreError.cannotDeleteActive
         }
-
-        backupArchive.backup(profile)
-        try fileManager.removeItem(at: profileFileURL(for: profile.id))
-
-        profiles.removeAll { $0.id == profile.id }
+        let archive = backupArchive
+        let moved = try archive.archiveForDeletion(current)
+        profiles.removeAll { $0.id == current.id }
+        archive.trimHistory(keeping: [current.id: moved])
         notifyChange()
     }
 
-    /// Skips active profiles. Synchronous to avoid races with UI updates.
-    public func deleteProfiles(ids: [UUID]) {
-        let deletable = profiles.filter { ids.contains($0.id) && !$0.isActive }
-        let idsToRemove = Set(deletable.map(\.id))
-
-        for profile in deletable {
-            backupArchive.backup(profile)
-            try? fileManager.removeItem(at: profileFileURL(for: profile.id))
+    /// Successful moves disappear from the list. A failed move must leave a
+    /// visible, selected row so the user can retry. Never drop an active row.
+    @discardableResult
+    public func deleteProfiles(ids: [UUID]) -> Set<UUID> {
+        let selected = Set(ids)
+        let archive = backupArchive
+        var moved: [UUID: URL] = [:]
+        for profile in profiles where selected.contains(profile.id) && !profile.isActive && activeProfile?.id != profile.id {
+            guard !pendingWrites.contains(profile.id) else { continue }
+            do {
+                moved[profile.id] = try archive.archiveForDeletion(profile)
+            } catch {
+                logger.error("Profile deletion paused because the archive move failed.")
+            }
         }
-
-        profiles.removeAll { idsToRemove.contains($0.id) }
-        notifyChange()
+        if !moved.isEmpty {
+            profiles.removeAll { moved[$0.id] != nil }
+            archive.trimHistory(keeping: moved)
+            notifyChange()
+        }
+        return Set(moved.keys)
     }
 
     public func duplicate(profile: Profile) async throws -> Profile {
@@ -632,56 +669,68 @@ public final class ProfileStore {
         try await ProtectionController.unlock("change the active profile")
     }
 
-    public func addEntry(_ entry: HostEntry, to profile: Profile) async throws {
+    /// The sheet can outlive its profile snapshot. Re-read the current summary
+    /// after authorization and reject a second change while hydrating a large list.
+    private func editableProfile(_ profile: Profile) async throws -> Profile {
         try await unlockIfActive(profile)
-        guard let currentSummary = profiles.first(where: { $0.id == profile.id }) else {
+        guard let summary = profiles.first(where: { $0.id == profile.id }) else {
             throw ProfileStoreError.profileNotFound
         }
-        var updated = try await fullProfile(for: currentSummary)
+        let current = try await fullProfile(for: summary)
+        guard profiles.first(where: { $0.id == profile.id })?.modifiedAt == summary.modifiedAt,
+              current.modifiedAt == summary.modifiedAt, current.isActive == summary.isActive else {
+            throw ProfileStoreError.saveFailed("The profile changed. Reopen it and try again.")
+        }
+        return current
+    }
+
+    private func entryIndex(_ id: UUID, in profile: Profile) throws -> Int {
+        guard let index = profile.entries.firstIndex(where: { $0.id == id }) else {
+            throw ProfileStoreError.saveFailed("This entry no longer exists. Reopen the list to see the latest version.")
+        }
+        return index
+    }
+
+    public func addEntry(_ entry: HostEntry, to profile: Profile) async throws {
+        var updated = try await editableProfile(profile)
         updated.entries.append(entry)
         try await save(profile: updated)
     }
 
     public func addEntries(_ entries: [HostEntry], to profile: Profile, maxEntries: Int = BlocklistMerge.maxEntries) async throws {
-        try await unlockIfActive(profile)
-        guard let currentSummary = profiles.first(where: { $0.id == profile.id }) else {
-            throw ProfileStoreError.profileNotFound
-        }
-        var updated = try await fullProfile(for: currentSummary)
+        var updated = try await editableProfile(profile)
         updated.entries.append(contentsOf: entries.prefix(maxEntries))
         try await save(profile: updated)
     }
 
     public func removeEntry(_ entry: HostEntry, from profile: Profile) async throws {
-        try await unlockIfActive(profile)
-        var updated = try await fullProfile(for: profile)
-        updated.entries.removeAll { $0.id == entry.id }
+        var updated = try await editableProfile(profile)
+        let index = try entryIndex(entry.id, in: updated)
+        updated.entries.remove(at: index)
         try await save(profile: updated)
     }
 
-    public func updateEntry(_ entry: HostEntry, in profile: Profile) async throws {
-        try await unlockIfActive(profile)
-        var updated = try await fullProfile(for: profile)
-        if let index = updated.entries.firstIndex(where: { $0.id == entry.id }) {
-            updated.entries[index] = entry
-            try await save(profile: updated)
+    public func updateEntry(_ entry: HostEntry, in profile: Profile, replacing original: HostEntry? = nil) async throws {
+        var updated = try await editableProfile(profile)
+        let index = try entryIndex(entry.id, in: updated)
+        let expected = original ?? profile.entries.first { $0.id == entry.id }
+        guard expected == updated.entries[index] else {
+            throw ProfileStoreError.saveFailed("This entry changed. Reopen it before editing again.")
         }
+        updated.entries[index] = entry
+        try await save(profile: updated)
     }
 
     public func toggleEntry(_ entry: HostEntry, in profile: Profile) async throws {
-        var updatedEntry = entry
-        updatedEntry.isEnabled.toggle()
-        try await updateEntry(updatedEntry, in: profile)
+        var updated = try await editableProfile(profile)
+        let index = try entryIndex(entry.id, in: updated)
+        updated.entries[index].isEnabled.toggle()
+        try await save(profile: updated)
     }
 
     /// One disk write for the whole batch.
     public func bulkUpdateEntries(ids: Set<UUID>, in profile: Profile, update: (inout HostEntry) -> Void) async throws {
-        try await unlockIfActive(profile)
-        guard let currentSummary = profiles.first(where: { $0.id == profile.id }) else {
-            throw ProfileStoreError.profileNotFound
-        }
-
-        var updated = try await fullProfile(for: currentSummary)
+        var updated = try await editableProfile(profile)
         for i in updated.entries.indices {
             if ids.contains(updated.entries[i].id) {
                 update(&updated.entries[i])
@@ -693,12 +742,7 @@ public final class ProfileStore {
 
     /// One disk write for the whole batch.
     public func bulkRemoveEntries(ids: Set<UUID>, from profile: Profile) async throws {
-        try await unlockIfActive(profile)
-        guard let currentSummary = profiles.first(where: { $0.id == profile.id }) else {
-            throw ProfileStoreError.profileNotFound
-        }
-
-        var updated = try await fullProfile(for: currentSummary)
+        var updated = try await editableProfile(profile)
         updated.entries.removeAll { ids.contains($0.id) }
         try await save(profile: updated)
     }
@@ -710,6 +754,9 @@ public final class ProfileStore {
     }
 
     private func validateSystemHostsSize() throws {
+        if systemHostsURL.lastPathComponent == "isolated-hosts" {
+            try Self.validateFixtureHosts(systemHostsURL)
+        }
         let attributes = try fileManager.attributesOfItem(atPath: systemHostsURL.path)
         let size = attributes[.size] as? Int64 ?? 0
         guard size <= maxSystemHostsBytes else {

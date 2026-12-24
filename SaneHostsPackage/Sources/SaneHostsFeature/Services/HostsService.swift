@@ -22,21 +22,32 @@ public final class HostsService {
     /// inside the same administrator-authorized operation as the hosts write.
     private var lastFallbackDNSRefreshSucceeded: Bool?
 
-    private let hostsPath = "/etc/hosts"
+    private let fixtureRoot: URL?
+    private var hostsURL: URL {
+        fixtureRoot?.appendingPathComponent("isolated-hosts") ?? URL(fileURLWithPath: "/etc/hosts")
+    }
     private let parser = HostsParser()
     private let helperConnection = HostsHelperConnection()
 
-    public init() {}
+    public init() {
+        fixtureRoot = ProfileStore.fixtureStorageRoot()
+    }
+
+    init(fixtureRoot: URL) {
+        self.fixtureRoot = fixtureRoot
+    }
 
     // MARK: - Reading
 
     public func getSystemEntries() throws -> [HostEntry] {
-        let content = try String(contentsOfFile: hostsPath, encoding: .utf8)
+        if fixtureRoot != nil { try ProfileStore.validateFixtureHosts(hostsURL) }
+        let content = try String(contentsOf: hostsURL, encoding: .utf8)
         return parser.extractSystemEntries(from: parser.extractEntries(from: parser.parse(content)))
     }
 
     /// True when the helper daemon is running, so a write needs no password prompt.
     public func canWriteWithoutPrompt() async -> Bool {
+        if fixtureRoot != nil { return (try? ProfileStore.validateFixtureHosts(hostsURL)) != nil }
         #if DEBUG
             if AuthenticationService.debugBypassEnabled {
                 return true
@@ -61,6 +72,15 @@ public final class HostsService {
         lastFallbackDNSRefreshSucceeded = nil
 
         defer { isWriting = false }
+
+        if fixtureRoot != nil {
+            // The fixture cannot contact a daemon, open an authentication
+            // dialog, or fall back to the production hosts file.
+            try ProfileStore.validateFixtureHosts(hostsURL)
+            try HostsContentValidator.validate(content)
+            try Data(content.utf8).write(to: hostsURL, options: .atomic)
+            return
+        }
 
         #if DEBUG
             // Debug bypass - skip auth entirely in debug builds if enabled
@@ -183,6 +203,7 @@ public final class HostsService {
     ///   that wrote the hosts file, avoiding an impossible unprivileged HUP.
     /// - Debug path: Uses DNSService.shared.flushCache().
     private func flushDNSCache() async throws {
+        if fixtureRoot != nil { return }
         if lastWriteUsedHelper {
             logger.info("Flushing DNS via XPC helper (root)")
             try await helperConnection.flushDNSCache()

@@ -118,6 +118,13 @@ struct EntryRow: View {
     }
 }
 
+private func entrySaveMessage(_ error: Error) -> String? {
+    if case let ProfileStoreError.saveFailed(reason) = error {
+        return "Entry not saved. \(reason)"
+    }
+    return HostsServiceError.actionErrorMessage(for: error, action: "Couldn’t save the entry")
+}
+
 // MARK: - Add Entry Sheet
 
 struct AddEntrySheet: View {
@@ -130,6 +137,8 @@ struct AddEntrySheet: View {
     @State private var comment = ""
     @State private var isValid = false
 
+    @State private var isSaving = false
+    @State private var saveFailure: String?
     private let parser = HostsParser()
 
     var body: some View {
@@ -164,6 +173,9 @@ struct AddEntrySheet: View {
 
             if !isValid, !hostname.isEmpty {
                 SheetErrorRow(message: "Invalid IP address or hostname")
+            } else if let saveFailure {
+                SheetErrorRow(message: saveFailure)
+                    .accessibilityIdentifier("entry-save-error")
             }
 
             HStack(spacing: 12) {
@@ -184,6 +196,8 @@ struct AddEntrySheet: View {
         }
         .padding(24)
         .frame(width: 380)
+        .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
         .background(SaneGradientBackground())
         .onChange(of: ipAddress) { validate() }
         .onChange(of: hostname) { validate() }
@@ -205,9 +219,17 @@ struct AddEntrySheet: View {
             isUserAdded: true
         )
 
+        guard !isSaving else { return }
+        isSaving = true
+        saveFailure = nil
         Task {
-            try? await store.addEntry(entry, to: profile)
-            dismiss()
+            defer { isSaving = false }
+            do {
+                try await store.addEntry(entry, to: profile)
+                dismiss()
+            } catch {
+                saveFailure = entrySaveMessage(error)
+            }
         }
     }
 
@@ -230,6 +252,8 @@ struct EditEntrySheet: View {
     @State private var comment: String
     @State private var isValid = true
 
+    @State private var isSaving = false
+    @State private var saveFailure: String?
     private let parser = HostsParser()
 
     init(store: ProfileStore, profile: Profile, entry: HostEntry) {
@@ -248,6 +272,8 @@ struct EditEntrySheet: View {
             VStack(spacing: 16) {
                 CompactSection("IP Address", icon: SaneIcons.network, iconColor: .blue) {
                     TextField("127.0.0.1", text: $ipAddress)
+                        .accessibilityLabel("IP address")
+                        .accessibilityIdentifier("edit-entry-ip")
                         .textFieldStyle(.plain)
                         .font(.system(.body, design: .monospaced))
                         .padding(.horizontal, 14)
@@ -265,6 +291,8 @@ struct EditEntrySheet: View {
 
                 CompactSection("Comment (optional)", icon: "text.quote", iconColor: .saneAccent) {
                     TextField("Block ads", text: $comment)
+                        .accessibilityLabel("Comment")
+                        .accessibilityIdentifier("edit-entry-comment")
                         .textFieldStyle(.plain)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
@@ -273,6 +301,9 @@ struct EditEntrySheet: View {
 
             if !isValid {
                 SheetErrorRow(message: "Invalid IP address or hostname")
+            } else if let saveFailure {
+                SheetErrorRow(message: saveFailure)
+                    .accessibilityIdentifier("entry-save-error")
             }
 
             HStack(spacing: 12) {
@@ -293,6 +324,8 @@ struct EditEntrySheet: View {
         }
         .padding(24)
         .frame(width: 380)
+        .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
         .background(SaneGradientBackground())
         .onChange(of: ipAddress) { validate() }
         .onChange(of: hostname) { validate() }
@@ -312,9 +345,17 @@ struct EditEntrySheet: View {
         updated.hostnames = hostname.split(separator: " ").map(String.init)
         updated.comment = sanitizedComment.isEmpty ? nil : sanitizedComment
 
+        guard !isSaving else { return }
+        isSaving = true
+        saveFailure = nil
         Task {
-            try? await store.updateEntry(updated, in: profile)
-            dismiss()
+            defer { isSaving = false }
+            do {
+                try await store.updateEntry(updated, in: profile, replacing: entry)
+                dismiss()
+            } catch {
+                saveFailure = entrySaveMessage(error)
+            }
         }
     }
 

@@ -161,6 +161,15 @@ extension MainView {
             Section {
                 ForEach(Array(store.profiles.enumerated()), id: \.element.id) { index, profile in
                     ProfileRowView(profile: profile)
+                        .background {
+                            if selectedProfileIDs.contains(profile.id) {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color.saneAccentDeep)
+                                    .padding(.horizontal, -6)
+                                    .padding(.vertical, -3)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .tag(profile.id)
                         .essentialsProfileAnchor(enabled: index == 0)
                         .accessibilityLabel("\(profile.name), \(profile.isActive ? "active" : "inactive"), \(profile.entryCount) entries")

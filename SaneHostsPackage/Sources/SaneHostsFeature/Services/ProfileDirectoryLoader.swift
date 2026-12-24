@@ -5,7 +5,7 @@ private let logger = Logger(subsystem: "com.mrsane.SaneHosts", category: "Profil
 
 struct LoadResult: Sendable {
     var validProfiles: [Profile]
-    var corruptedFiles: [URL]
+    var corruptedFiles: [(URL, ProfileBackupArchive.FileStamp)]
 }
 
 /// Scans the profiles directory, decoding small profiles fully and large ones
@@ -25,10 +25,12 @@ struct ProfileDirectoryLoader {
 
     /// Returns the loaded profiles, unsorted. Corrupted files are recovered
     /// from backup and re-persisted via `saveRecovered`, or quarantined.
-    func load(saveRecovered: @MainActor (Profile) async -> Void) async throws -> [Profile] {
+    func load(saveRecovered: @MainActor (Profile) async throws -> Void) async throws -> [Profile] {
         let profilesDir = profilesDirectoryURL
         let previewLimit = largeProfilePreviewEntryLimit
         let summaryThresholdBytes = largeProfileSummaryThresholdBytes
+        let storage = archive
+        try storage.validateDirectories()
 
         // Phase 1: Read and decode valid profiles in background
         let result = try await Task.detached(priority: .userInitiated) {
@@ -37,18 +39,18 @@ struct ProfileDirectoryLoader {
             let jsonFiles = files.filter { $0.pathExtension == "json" }
 
             var validProfiles: [Profile] = []
-            var corruptedFiles: [URL] = []
+            var corruptedFiles: [(URL, ProfileBackupArchive.FileStamp)] = []
 
             for file in jsonFiles {
+                // Ignore links, directories and other files that are not ours.
+                guard let version = try? storage.stamp(file) else { continue }
                 do {
                     guard let canonicalID = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else {
                         throw ProfileStoreError.invalidProfileIdentity("Profile filename is not a UUID")
                     }
 
-                    let values = try file.resourceValues(forKeys: [.fileSizeKey])
-                    let fileSize = values.fileSize ?? 0
                     let profile: Profile
-                    if fileSize > summaryThresholdBytes {
+                    if version.size > summaryThresholdBytes {
                         profile = try LargeProfileSummaryLoader.loadSummary(
                             from: file,
                             previewEntryLimit: previewLimit
@@ -58,7 +60,7 @@ struct ProfileDirectoryLoader {
 
                         guard !data.isEmpty else {
                             logger.debug(" Empty file detected: \(file.lastPathComponent)")
-                            corruptedFiles.append(file)
+                            corruptedFiles.append((file, version))
                             continue
                         }
 
@@ -70,14 +72,17 @@ struct ProfileDirectoryLoader {
 
                     guard !profile.name.isEmpty else {
                         logger.debug(" Invalid profile (empty name): \(file.lastPathComponent)")
-                        corruptedFiles.append(file)
+                        corruptedFiles.append((file, version))
                         continue
                     }
 
                     validProfiles.append(profile)
+                } catch let error as CocoaError where error.code != .fileReadCorruptFile {
+                    // A transient read error is not evidence of corrupt data.
+                    throw error
                 } catch {
                     logger.debug(" Failed to load \(file.lastPathComponent): \(error.localizedDescription)")
-                    corruptedFiles.append(file)
+                    corruptedFiles.append((file, version))
                 }
             }
             return LoadResult(validProfiles: validProfiles, corruptedFiles: corruptedFiles)
@@ -87,19 +92,21 @@ struct ProfileDirectoryLoader {
         let corruptedFiles = result.corruptedFiles
 
         // Phase 2: Handle corrupted files (Main Actor)
-        for file in corruptedFiles {
+        for (file, version) in corruptedFiles {
             let filename = file.deletingPathExtension().lastPathComponent
-            if let profileId = UUID(uuidString: filename),
-               let recovered = archive.recover(id: profileId) {
+            let recovered = UUID(uuidString: filename).flatMap { archive.recover(id: $0) }
+            let quarantine = try archive.quarantine(file, original: version)
+            guard let recovered else { continue }
+            do {
+                try await saveRecovered(recovered)
                 loadedProfiles.append(recovered)
-                await saveRecovered(recovered)
-            } else {
-                // Move corrupted files to a quarantine location instead of deleting
-                let quarantineName = "CORRUPTED_\(file.lastPathComponent)"
-                let quarantineURL = backupsDirectoryURL.appendingPathComponent(quarantineName)
-                try? fileManager.moveItem(at: file, to: quarantineURL)
-                try? archive.protectPrivateFile(quarantineURL)
-                logger.debug(" Quarantined corrupted file: \(quarantineName)")
+            } catch {
+                // Restoring the source lets a later launch retry. A newly
+                // arrived file always wins and the quarantine remains intact.
+                if !fileManager.fileExists(atPath: file.path) {
+                    try? fileManager.moveItem(at: quarantine, to: file)
+                }
+                throw error
             }
         }
 

@@ -579,6 +579,16 @@
 			};
 			name = Debug;
 		};
+		D1224A77E80309F23B001000 /* Debug-UI */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_TESTABILITY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Debug-UI";
+		};
 		8BC2657D2DEDD3F500F279A4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -595,6 +605,20 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
+		};
+		D1224A77E80309F23B001001 /* Debug-UI */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Debug.xcconfig;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_DISPLAY_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrsane.SaneHosts.UITestHost;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SANEHOSTS_UI_TEST";
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Debug-UI";
 		};
 		8BC265802DEDD3F500F279A4 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -615,6 +639,15 @@
 			};
 			name = Debug;
 		};
+		D1224A77E80309F23B001002 /* Debug-UI */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Tests.xcconfig;
+			buildSettings = {
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Debug-UI";
+		};
 		8BC265862DEDD3F500F279A4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
@@ -632,6 +665,15 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
+		};
+		D1224A77E80309F23B001003 /* Debug-UI */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 8B90D1BC2DEE373300FBD189 /* Config */;
+			baseConfigurationReferenceRelativePath = Helper.xcconfig;
+			buildSettings = {
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Debug-UI";
 		};
 		A100000700000000DEADBEEF /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -659,6 +701,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8BC2657C2DEDD3F500F279A4 /* Debug */,
+				D1224A77E80309F23B001000 /* Debug-UI */,
 				8BC2657D2DEDD3F500F279A4 /* Release */,
 				5E7A00000000000000000016 /* Release-Setapp */,
 			);
@@ -669,6 +712,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8BC2657F2DEDD3F500F279A4 /* Debug */,
+				D1224A77E80309F23B001001 /* Debug-UI */,
 				8BC265802DEDD3F500F279A4 /* Release */,
 				5E7A00000000000000000017 /* Release-Setapp */,
 			);
@@ -679,6 +723,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8BC265852DEDD3F500F279A4 /* Debug */,
+				D1224A77E80309F23B001002 /* Debug-UI */,
 				8BC265862DEDD3F500F279A4 /* Release */,
 				5E7A00000000000000000018 /* Release-Setapp */,
 			);
@@ -689,6 +734,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A100000600000000DEADBEEF /* Debug */,
+				D1224A77E80309F23B001003 /* Debug-UI */,
 				A100000700000000DEADBEEF /* Release */,
 				5E7A00000000000000000019 /* Release-Setapp */,
 			);

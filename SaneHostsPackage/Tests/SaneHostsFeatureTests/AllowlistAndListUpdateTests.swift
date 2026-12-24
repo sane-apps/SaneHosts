@@ -412,7 +412,9 @@ struct BlocklistUpdateTests {
 
     @Test("Auto update defaults on and respects the setting")
     func autoUpdateSetting() throws {
-        let defaults = try #require(UserDefaults(suiteName: "sanehosts-test-\(UUID().uuidString)"))
+        let suite = "sanehosts-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         #expect(BlocklistAutoUpdater.isEnabled(defaults))
         defaults.set(false, forKey: BlocklistAutoUpdater.enabledKey)
         #expect(!BlocklistAutoUpdater.isEnabled(defaults))

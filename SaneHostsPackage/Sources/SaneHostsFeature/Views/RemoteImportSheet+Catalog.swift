@@ -7,7 +7,7 @@ extension RemoteImportSheet {
     // MARK: - URL Liveness Checking
 
     func checkAllURLs() {
-        guard urlStatus.isEmpty else { return } // Only check once per sheet open
+        guard !isCheckingURLs, !isImporting else { return }
 
         isCheckingURLs = true
 
@@ -62,15 +62,16 @@ extension RemoteImportSheet {
         request.timeoutInterval = 10
 
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            guard let session = importSession else { return .unavailable(0) }
+            let (_, response) = try await session.data(for: request)
             if let httpResponse = response as? HTTPURLResponse {
-                if (200 ... 399).contains(httpResponse.statusCode) {
+                if (200 ... 299).contains(httpResponse.statusCode), httpResponse.url?.scheme?.lowercased() == "https" {
                     return .available
                 } else {
                     return .unavailable(httpResponse.statusCode)
                 }
             }
-            return .available
+            return .unavailable(0)
         } catch {
             return .unavailable(0) // Network error
         }
@@ -91,35 +92,30 @@ extension RemoteImportSheet {
                 Spacer()
 
                 if isCheckingURLs {
-                    HStack(spacing: 6) {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                        Text("Checking URLs...")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(.white)
-                    }
+                    ProgressView().controlSize(.small)
+                    Text("Checking…")
                 } else {
-                    let unavailableCount = urlStatus.values.filter {
-                        if case .unavailable = $0 {
-                            return true
-                        }
+                    let unavailable = urlStatus.values.filter {
+                        if case .unavailable = $0 { return true }
                         return false
                     }.count
-
-                    if unavailableCount > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.orange)
-                            Text("\(unavailableCount) unavailable")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.white)
-                        }
+                    if unavailable > 0 {
+                        Label("\(unavailable) unverified", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    } else if !urlStatus.isEmpty {
+                        Label("\(urlStatus.count) checked", systemImage: "checkmark.circle")
+                            .foregroundStyle(Color.saneAccent)
                     }
+                    Button(urlStatus.isEmpty ? "Check All" : "Recheck") { checkAllURLs() }
+                        .buttonStyle(SaneActionButtonStyle(compact: true))
+                        .help("Check availability with all \(BlocklistCatalog.all.count) sources without downloading any lists.")
+                        .disabled(isImporting)
                 }
             }
 
-            Text("Select one or more blocklists to import. Multiple selections will be merged into a single profile.")
+            Text(customURL.isEmpty
+                ? "Combine lists in one profile. Check All contacts every provider. Import downloads only the lists you select."
+                : "Only the custom source will be imported. Clear the custom URL or remove the file to use the lists below.")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -131,7 +127,7 @@ extension RemoteImportSheet {
     func categorySection(_ category: BlocklistCategory) -> some View {
         let sources = BlocklistCatalog.sources(for: category)
         let isExpanded = expandedCategories.contains(category)
-        let selectedInCategory = sources.filter { selectedSources.contains($0.id) }.count
+        let selectedInCategory = customURL.isEmpty ? sources.filter { selectedSources.contains($0.id) }.count : 0
 
         return VStack(spacing: 0) {
             Button {
@@ -202,7 +198,7 @@ extension RemoteImportSheet {
     }
 
     func blocklistRow(_ source: BlocklistSource, showsRecommended: Bool) -> some View {
-        let isSelected = selectedSources.contains(source.id)
+        let isSelected = customURL.isEmpty && selectedSources.contains(source.id)
         let status = urlStatus[source.id]
         let isUnavailable = if case .unavailable = status {
             true
@@ -211,8 +207,8 @@ extension RemoteImportSheet {
         }
 
         return Button {
-            guard !isUnavailable else { return } // Don't allow selecting unavailable sources
-
+            // A failed HEAD request does not prove the download will fail.
+            // Always allow deselection, including the preselected lists.
             if isSelected {
                 selectedSources.remove(source.id)
             } else {
@@ -266,9 +262,10 @@ extension RemoteImportSheet {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!customURL.isEmpty)
         .opacity(isUnavailable ? 0.92 : 1.0)
-        .accessibilityLabel("\(source.name), \(isSelected ? "selected" : "not selected")\(isUnavailable ? ", unavailable" : "")")
-        .accessibilityHint(isUnavailable ? "This blocklist is currently unavailable" : "Double-tap to \(isSelected ? "deselect" : "select") this blocklist")
+        .accessibilityLabel("\(source.name), \(isSelected ? "selected" : "not selected")\(isUnavailable ? ", availability unverified" : "")")
+        .accessibilityHint("Double-tap to \(isSelected ? "deselect" : "select") this blocklist")
     }
 
     @ViewBuilder
@@ -287,7 +284,8 @@ extension RemoteImportSheet {
             HStack(spacing: 4) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.orange)
+                    .help("Could not verify availability. You can still try importing this list.")
                 if code > 0 {
                     Text("\(code)")
                         .font(.system(size: 13, weight: .medium))
@@ -377,12 +375,12 @@ extension RemoteImportSheet {
                         .accessibilityIdentifier("choose-blocklist-file")
                     }
 
-                    if Self.isInsecureURL(customURL) {
+                    if !customURL.isEmpty, Self.customImportURL(customURL, chosenFile: chosenFileURL) == nil {
                         HStack(spacing: 4) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.orange)
-                            Text("Only HTTPS URLs are supported.")
+                            Text(Self.isInsecureURL(customURL) ? "Only HTTPS URLs are supported." : "Enter an HTTPS address without login details, or choose a file.")
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundColor(.white)
                                 .accessibilityIdentifier("https-url-warning")

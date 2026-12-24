@@ -3,7 +3,19 @@ import SaneUI
 import SwiftUI
 import UniformTypeIdentifiers
 
+public extension EnvironmentValues {
+    @Entry var blocklistSession: URLSession? = nil
+}
+
 struct RemoteImportSheet: View {
+    @Environment(\.blocklistSession) private var providedSession
+
+    // An isolated fixture must never fall back to the user's network session.
+    var importSession: URLSession? {
+        if let providedSession { return providedSession }
+        return ProfileStore.fixtureStorageRoot() == nil ? .shared : nil
+    }
+
     let store: ProfileStore
     let onCreated: (Profile) -> Void
 
@@ -17,6 +29,7 @@ struct RemoteImportSheet: View {
     @State var expandedCategories: Set<BlocklistCategory> = [.recommended, .adsTrackers]
 
     @State var isImporting = false
+    @State var isSaving = false
     @State var importProgress: Double = 0
     @State var currentImportName = ""
     @State var error: String?
@@ -83,7 +96,6 @@ struct RemoteImportSheet: View {
             }
         }
         .onAppear {
-            checkAllURLs()
             if !selectedSources.isEmpty, profileName.isEmpty {
                 profileName = suggestedName
                 previousSuggestedName = suggestedName

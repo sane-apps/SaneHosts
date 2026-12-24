@@ -9,6 +9,44 @@ import SwiftUI
     import Sparkle
 #endif
 
+#if SANEHOSTS_UI_TEST
+    /// Only the dedicated UI host can substitute this offline transport.
+    /// Count requests in its own test folder without logging customer URLs.
+    private final class BlocklistProbe: URLProtocol, @unchecked Sendable {
+        static let session: URLSession = {
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [BlocklistProbe.self]
+            config.urlCache = nil
+            return URLSession(configuration: config)
+        }()
+
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func stopLoading() {}
+
+        override func startLoading() {
+            guard let path = ProcessInfo.processInfo.environment["SANEHOSTS_FIXTURE_STORAGE"],
+                  let url = request.url, let method = request.httpMethod, let client,
+                  URL(fileURLWithPath: path).lastPathComponent.hasPrefix("sanehosts-fixture-")
+            else {
+                client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+                return
+            }
+            do {
+                let probes = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("Probes")
+                try Data(method.utf8).write(to: probes.appendingPathComponent(UUID().uuidString), options: .withoutOverwriting)
+                guard method == "HEAD",
+                      let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+                else { throw URLError(.notConnectedToInternet) }
+                client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client.urlProtocolDidFinishLoading(self)
+            } catch {
+                client.urlProtocol(self, didFailWithError: error)
+            }
+        }
+    }
+#endif
+
 // MARK: - Notifications
 
 extension Notification.Name {
@@ -87,6 +125,20 @@ enum SaneHostsRuntimeEnvironment {
 
     static var isCustomerUIFixture: Bool {
         ProcessInfo.processInfo.environment[customerUIFixtureKey] == "1"
+    }
+
+    static func showDockIcon(hideDockIcon: Bool) -> Bool {
+        isCustomerUIFixture ? true : !hideDockIcon
+    }
+
+    /// The isolated XCUITest host uses the customer's sheet, including its
+    /// real size and dismissal. Preserve the inline mode for legacy fixtures.
+    static var presentsWelcomeInline: Bool {
+        #if SANEHOSTS_UI_TEST
+            false
+        #else
+            isCustomerUIFixture
+        #endif
     }
 
     /// Mid-sweep relaunches must skip Welcome or later AX steps hit the gate again.
@@ -169,6 +221,18 @@ private struct AppleScriptHostsWriteFallback: HostsPrivilegedWriteFallback {
     }
 }
 
+#if SANEHOSTS_UI_TEST
+    /// This host only exists under Xcode's Test action. It must never open,
+    /// migrate or change a customer's login or license.
+    private struct FixtureKeychain: KeychainServiceProtocol {
+        func bool(forKey _: String) throws -> Bool? { nil }
+        func string(forKey _: String) throws -> String? { nil }
+        func set(_: Bool, forKey _: String) throws {}
+        func set(_: String, forKey _: String) throws {}
+        func delete(_: String) throws {}
+    }
+#endif
+
 @main
 struct SaneHostsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -182,7 +246,14 @@ struct SaneHostsApp: App {
     @AppStorage("hasSeenWelcomeGate") private var hasSeenWelcomeGate = false
     @StateObject private var menuBarStore = MenuBarProfileStore()
     @State private var customerUIWelcomeGatePresented = SaneHostsRuntimeEnvironment.shouldPresentFixtureWelcome
-    #if SETAPP
+    #if SANEHOSTS_UI_TEST
+        @State private var licenseService = LicenseService(
+            appName: "SaneHosts",
+            checkoutURL: LicenseService.directCheckoutURL(appSlug: "sanehosts"),
+            keychain: FixtureKeychain(),
+            proTrial: .init(storageKeyPrefix: "sanehosts.pro_trial")
+        )
+    #elseif SETAPP
         /// Setapp manages access and updates. The Setapp build has no
         /// keychain-access-groups entitlement, so its keychain service has no
         /// access group and its own name, apart from the direct build's items.
@@ -219,13 +290,19 @@ struct SaneHostsApp: App {
     }()
 
     init() {
+        #if SANEHOSTS_UI_TEST
+            guard SaneHostsRuntimeEnvironment.isCustomerUIFixture,
+                  Bundle.main.bundleIdentifier == "com.mrsane.SaneHosts.UITestHost" else {
+                fatalError("The UI test host requires a private SaneHosts fixture.")
+            }
+        #endif
         #if !SETAPP
             updateEligibility = SaneUpdateEligibility.resolve(
                 bundleIdentifier: Bundle.main.bundleIdentifier,
                 releaseBundleIdentifier: "com.mrsane.SaneHosts",
                 bundlePath: Bundle.main.bundlePath
             )
-            if updateEligibility.canUseInAppUpdates {
+            if !SaneHostsRuntimeEnvironment.isCustomerUIFixture, updateEligibility.canUseInAppUpdates {
                 updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: updaterDelegate, userDriverDelegate: nil)
                 AppDelegate.updater = updaterController?.updater
             } else {
@@ -234,7 +311,9 @@ struct SaneHostsApp: App {
             }
             AppDelegate.updateEligibility = updateEligibility
         #endif
-        UserDefaults.standard.set(300, forKey: "NSInitialToolTipDelay")
+        if !SaneHostsRuntimeEnvironment.isCustomerUIFixture {
+            UserDefaults.standard.set(300, forKey: "NSInitialToolTipDelay")
+        }
     }
 
     private var welcomeGatePresentation: Binding<Bool> {
@@ -259,7 +338,7 @@ struct SaneHostsApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             Group {
-                if SaneHostsRuntimeEnvironment.isCustomerUIFixture, customerUIWelcomeGatePresented {
+                if SaneHostsRuntimeEnvironment.presentsWelcomeInline, customerUIWelcomeGatePresented {
                     WelcomeGateView(
                         appName: "SaneHosts",
                         appIcon: "network.badge.shield.half.filled",
@@ -290,6 +369,9 @@ struct SaneHostsApp: App {
                     }
                 } else {
                     ContentView(licenseService: licenseService)
+                        #if SANEHOSTS_UI_TEST
+                            .environment(\.blocklistSession, BlocklistProbe.session)
+                        #endif
                         .modifier(SettingsLauncher())
                         .modifier(SettingsActionCapture())
                         .modifier(WindowActionCapture())
@@ -322,8 +404,7 @@ struct SaneHostsApp: App {
             }
             .onAppear {
                 licenseService.checkCachedLicense()
-                let isFirstLaunch = !hasSeenWelcome
-                if isFirstLaunch, SaneBackgroundAppDefaults.launchAtLogin {
+                if !SaneHostsRuntimeEnvironment.isCustomerUIFixture, !hasSeenWelcome, SaneBackgroundAppDefaults.launchAtLogin {
                     SaneLoginItemPolicy.scheduleDefaultLaunchAtLoginPrompt(appName: "SaneHosts")
                 }
             }
@@ -339,7 +420,7 @@ struct SaneHostsApp: App {
             #endif
         }
         .onChange(of: hideDockIcon) { _, newValue in
-            SaneActivationPolicy.applyPolicy(showDockIcon: !newValue)
+            SaneActivationPolicy.applyPolicy(showDockIcon: SaneHostsRuntimeEnvironment.showDockIcon(hideDockIcon: newValue))
         }
 
         Settings {
@@ -499,6 +580,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_: Notification) {
+        if SaneHostsRuntimeEnvironment.isCustomerUIFixture {
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+            allowQuitWhileSheetIsOpen()
+            SaneActivationPolicy.applyInitialPolicy(showDockIcon: SaneHostsRuntimeEnvironment.showDockIcon(hideDockIcon: false))
+            return
+        }
         #if !APP_STORE && !SETAPP
             SaneHostsDirectSupport.install()
         #endif
@@ -517,8 +604,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         HostsPrivilegedWriteFallbackRegistry.install(AppleScriptHostsWriteFallback())
 
         let hideDockIcon = UserDefaults.standard.object(forKey: "hideDockIcon") as? Bool ?? !SaneBackgroundAppDefaults.showDockIcon
-        let showDockIcon = SaneHostsRuntimeEnvironment.isCustomerUIFixture ? true : !hideDockIcon
-        SaneActivationPolicy.applyInitialPolicy(showDockIcon: showDockIcon)
+        SaneActivationPolicy.applyInitialPolicy(showDockIcon: SaneHostsRuntimeEnvironment.showDockIcon(hideDockIcon: hideDockIcon))
 
         registerHelperDaemon()
         BlocklistAutoUpdater.shared.start()

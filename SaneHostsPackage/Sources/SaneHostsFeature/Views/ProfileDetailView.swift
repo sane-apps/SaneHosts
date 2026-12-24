@@ -58,6 +58,9 @@ struct ProfileDetailView: View {
         }
         .onChange(of: searchText) { _, newValue in
             searchDebounceTask?.cancel()
+            // A filter can hide a previously selected row. Never carry a
+            // destructive selection across a change in the search results.
+            if isSelectionMode { selectedEntries.removeAll() }
             if newValue.isEmpty {
                 debouncedSearchText = ""
                 return
@@ -65,6 +68,7 @@ struct ProfileDetailView: View {
             searchDebounceTask = Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 if !Task.isCancelled {
+                    if isSelectionMode { selectedEntries.removeAll() }
                     debouncedSearchText = newValue
                 }
             }
@@ -459,41 +463,38 @@ struct ProfileDetailView: View {
 
                 let visibleEntries = Array(matchingEntries.prefix(Self.maxVisibleEntries))
                 ForEach(Array(visibleEntries.enumerated()), id: \.element.id) { index, entry in
-                    HStack(spacing: 0) {
-                        if isSelectionMode {
-                            Button {
-                                toggleSelection(entry)
-                            } label: {
-                                Image(systemName: selectedEntries.contains(entry.id) ? "checkmark.circle.fill" : "circle")
+                    if isSelectionMode {
+                        let selected = selectedEntries.contains(entry.id)
+                        let host = entry.hostnames.first ?? "entry"
+                        Button {
+                            toggleSelection(entry)
+                        } label: {
+                            HStack(spacing: 0) {
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                     .font(.title2)
-                                    .foregroundStyle(selectedEntries.contains(entry.id) ? .blue : .white)
+                                    .foregroundStyle(selected ? Color.saneAccentSoft : Color.white)
+                                    .padding(.leading, 12)
+                                    .padding(.trailing, 4)
+                                EntryRow(entry: entry, showToggle: false) {}
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(selectedEntries.contains(entry.id) ? "Deselect \(entry.hostnames.first ?? "entry")" : "Select \(entry.hostnames.first ?? "entry")")
-                            .padding(.leading, 12)
-                            .padding(.trailing, 4)
+                            .contentShape(Rectangle())
+                            .background(selected ? Color.saneAccent.opacity(0.15) : Color.clear)
                         }
-
-                        EntryRow(entry: entry, showToggle: !isSelectionMode) {
-                            if !isSelectionMode {
-                                Task {
-                                    try? await store.toggleEntry(entry, in: profile)
-                                }
-                            } else {
-                                toggleSelection(entry)
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel(selected ? "Deselect \(host)" : "Select \(host)")
+                        .accessibilityValue(entry.ipAddress)
+                        .accessibilityIdentifier("select-entry-\(entry.id.uuidString)")
+                        .accessibilityAction { toggleSelection(entry) }
+                    } else {
+                        EntryRow(entry: entry, showToggle: true) {
+                            performEntryChange("Couldn’t change the entry") {
+                                try await store.toggleEntry(entry, in: profile)
                             }
                         }
                         .contextMenu {
-                            if !isSelectionMode {
-                                entryContextMenu(for: entry)
-                            }
-                        }
-                    }
-                    .background(selectedEntries.contains(entry.id) ? Color.blue.opacity(0.1) : Color.clear)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if isSelectionMode {
-                            toggleSelection(entry)
+                            entryContextMenu(for: entry)
                         }
                     }
 
@@ -535,8 +536,8 @@ struct ProfileDetailView: View {
         Divider()
 
         Button {
-            Task {
-                try? await store.toggleEntry(entry, in: profile)
+            performEntryChange("Couldn’t change the entry") {
+                try await store.toggleEntry(entry, in: profile)
             }
         } label: {
             Label(entry.isEnabled ? "Disable" : "Enable",
@@ -591,14 +592,14 @@ struct ProfileDetailView: View {
             lineNumber: nil,
             isUserAdded: true
         )
-        Task {
-            try? await store.addEntry(newEntry, to: profile)
+        performEntryChange("Couldn’t duplicate the entry") {
+            try await store.addEntry(newEntry, to: profile)
         }
     }
 
     private func deleteEntry(_ entry: HostEntry) {
-        Task {
-            try? await store.removeEntry(entry, from: profile)
+        performEntryChange("Couldn’t delete the entry") {
+            try await store.removeEntry(entry, from: profile)
         }
     }
 
@@ -664,6 +665,18 @@ struct ProfileDetailView: View {
         }
     }
 
+    private func performEntryChange(_ message: String, _ operation: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do {
+                try await operation()
+            } catch {
+                if let detail = HostsServiceError.actionErrorMessage(for: error, action: message) {
+                    show(.error(detail))
+                }
+            }
+        }
+    }
+
     private func show(_ newNotice: DetailNotice) {
         withAnimation { notice = newNotice }
         guard newNotice.style == .success else { return }
@@ -691,12 +704,13 @@ struct ProfileDetailView: View {
             proUpsellFeature = .bulkOperations
             return
         }
-        Task {
-            try? await store.bulkUpdateEntries(ids: selectedEntries, in: profile) { entry in
+        let ids = selectedEntries
+        performEntryChange("Couldn’t update the selected entries") {
+            try await store.bulkUpdateEntries(ids: ids, in: profile) { entry in
                 entry.isEnabled = true
             }
-            selectedEntries.removeAll()
-            isSelectionMode = false
+            selectedEntries.subtract(ids)
+            if selectedEntries.isEmpty { isSelectionMode = false }
         }
     }
 
@@ -705,12 +719,13 @@ struct ProfileDetailView: View {
             proUpsellFeature = .bulkOperations
             return
         }
-        Task {
-            try? await store.bulkUpdateEntries(ids: selectedEntries, in: profile) { entry in
+        let ids = selectedEntries
+        performEntryChange("Couldn’t update the selected entries") {
+            try await store.bulkUpdateEntries(ids: ids, in: profile) { entry in
                 entry.isEnabled = false
             }
-            selectedEntries.removeAll()
-            isSelectionMode = false
+            selectedEntries.subtract(ids)
+            if selectedEntries.isEmpty { isSelectionMode = false }
         }
     }
 
@@ -719,10 +734,11 @@ struct ProfileDetailView: View {
             proUpsellFeature = .bulkOperations
             return
         }
-        Task {
-            try? await store.bulkRemoveEntries(ids: selectedEntries, from: profile)
-            selectedEntries.removeAll()
-            isSelectionMode = false
+        let ids = selectedEntries
+        performEntryChange("Couldn’t delete the selected entries") {
+            try await store.bulkRemoveEntries(ids: ids, from: profile)
+            selectedEntries.subtract(ids)
+            if selectedEntries.isEmpty { isSelectionMode = false }
         }
     }
 }

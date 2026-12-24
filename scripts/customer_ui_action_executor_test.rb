@@ -91,9 +91,12 @@ class SaneHostsUIActionExecutorTest < Minitest::Test
   def test_fixture_uses_a_process_only_app_override_instead_of_defaults_writes
     source = File.read(File.expand_path('customer_ui_action_executor.rb', __dir__))
 
-    assert_includes source, "capture_launchctl_env('SANEHOSTS_CUSTOMER_UI_FIXTURE')"
-    assert_includes source, "system!('launchctl', 'setenv', 'SANEHOSTS_CUSTOMER_UI_FIXTURE', '1')"
-    assert_includes source, "restore_launchctl_env('SANEHOSTS_CUSTOMER_UI_FIXTURE', @old_customer_ui_fixture)"
+    refute_includes source, 'launchctl'
+    refute_includes source, "ENV['CFFIXED_USER_HOME'] ="
+    assert_includes source, "'SANEHOSTS_CUSTOMER_UI_FIXTURE' => '1'"
+    assert_includes source, "'SANEHOSTS_FIXTURE_STORAGE' => @fixture_home"
+    assert_includes source, "File.join(@fixture_home, 'isolated-hosts')"
+    assert_includes source, "unsetenv_others: true"
     assert_includes source, "'SANEHOSTS_CUSTOMER_UI_WELCOME'"
     assert_includes source, "'SANEAPPS_FORCE_PRO_MODE'"
     assert_includes source, 'ensure_app_running!'
@@ -311,7 +314,9 @@ class SaneHostsUIActionExecutorTest < Minitest::Test
 
   def test_command_construction_uses_canonical_launch_log_and_capture_paths
     source = File.read(File.expand_path('customer_ui_action_executor.rb', __dir__))
-    assert_includes source, "'test_mode', '--release', '--no-logs'"
+    refute_includes source, "'test_mode', '--release', '--no-logs'"
+    refute_includes source, "process_pids('SaneHosts').each"
+    assert_includes source, 'stop_owned_app!'
     assert_includes source, "'/usr/bin/log', 'stream'"
     assert_includes source, 'capture-mini-screenshot.sh'
     assert_includes source, "'--app', 'SaneHosts', '--mode', 'temp', '--path'"
@@ -420,6 +425,15 @@ class SaneHostsUIActionExecutorTest < Minitest::Test
     assert_equal unrelated_identity, identities.fetch(303)
   end
 
+  def test_rejected_execute_never_becomes_a_release_receipt
+    executor = SaneHostsUIActionExecutor.new(['--execute'])
+    executor.define_singleton_method(:prepare_paths!) { raise 'started a run' }
+    error = assert_raises(RuntimeError) { executor.run }
+    assert_includes error.message, 'Incomplete workflow coverage'
+    assert_equal 'not_executed', executor.plan_report.fetch(:execution_mode)
+    refute executor.plan_report.key?(:action_results)
+  end
+
   def test_cleanup_runs_after_execution_failure_and_records_zero_owned_processes
     app_identity = "Mon Jul 30 12:00:00 2026 #{SaneHostsUIActionExecutor::APP_EXECUTABLE}"
     identities = { 404 => app_identity }
@@ -427,25 +441,8 @@ class SaneHostsUIActionExecutorTest < Minitest::Test
 
     Dir.mktmpdir do |run_dir|
       executor = SaneHostsUIActionExecutor.new(['--execute'])
-      executor.instance_variable_set(:@actions, [{ 'id' => 'simulated-failure' }])
-      executor.define_singleton_method(:require_mini!) {}
-      executor.define_singleton_method(:require_clean_checkout!) {}
-      executor.define_singleton_method(:refuse_competing_gui!) {}
-      executor.define_singleton_method(:prepare_paths!) do
-        @run_dir = run_dir
-        @results = {}
-        @owned_processes = []
-      end
-      executor.define_singleton_method(:prepare_isolated_fixture!) {}
-      executor.define_singleton_method(:compile_ax_driver!) {}
-      executor.define_singleton_method(:validate_screenshot_route!) {}
-      executor.define_singleton_method(:start_live_log!) do
-        @owned_processes << { kind: :app, pid: 404, identity: app_identity }
-      end
-      executor.define_singleton_method(:launch_app!) {}
-      executor.define_singleton_method(:load_contract_identity!) {}
-      executor.define_singleton_method(:execute_action!) { |_action| raise 'simulated action failure' }
-      executor.define_singleton_method(:restore_gui_environment!) {}
+      executor.instance_variable_set(:@run_dir, run_dir)
+      executor.instance_variable_set(:@owned_processes, [{ kind: :app, pid: 404, identity: app_identity }])
       executor.define_singleton_method(:process_identity) { |pid| identities[pid] }
       executor.define_singleton_method(:signal_process) do |signal, pid|
         signals << [signal, pid]
@@ -453,7 +450,9 @@ class SaneHostsUIActionExecutorTest < Minitest::Test
       end
       executor.define_singleton_method(:wait_process) { |_pid| nil }
 
-      error = assert_raises(RuntimeError) { executor.run }
+      error = assert_raises(RuntimeError) do
+        executor.send(:with_owned_cleanup) { raise 'simulated action failure' }
+      end
 
       assert_equal 'simulated action failure', error.message
       assert_equal [['TERM', 404]], signals
@@ -461,6 +460,7 @@ class SaneHostsUIActionExecutorTest < Minitest::Test
       assert_equal 'passed', cleanup.fetch('status')
       assert_equal 0, cleanup.fetch('remaining_owned_process_count')
       recorded_failure = JSON.parse(File.read(File.join(run_dir, 'execution-failed.json')))
+      assert_empty recorded_failure.fetch('completed_action_ids')
       assert_equal 'RuntimeError: simulated action failure', recorded_failure.fetch('error')
       assert_nil recorded_failure.fetch('cleanup_error')
     end
