@@ -1,234 +1,113 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require 'fileutils'
-require 'json'
 require 'minitest/autorun'
-require 'open3'
-require 'rbconfig'
 require 'tmpdir'
-
 require_relative 'customer_ui_action_sweep'
 
+# Test the actual importer without writing either ship receipt.
 class SaneHostsExecutionEvidenceValidatorTest < Minitest::Test
-  APP_SHA = 'a' * 40
-  SANEUI_SHA = 'b' * 40
-  MANIFEST_SHA = 'manifest-sha'
-  SOURCE_FINGERPRINT = 'source-fingerprint'
+  Sweep = SaneHostsCustomerUIActionSweep
 
   def setup
-    @project_root = Dir.mktmpdir('sanehosts-execution-evidence')
-    @action_ids = %w[first-action bounded-action]
-    @manifest_actions = @action_ids.to_h do |action_id|
-      [
-        action_id,
-        {
-          'required_proof_level' => 'live_ui',
-          'steps' => ["Click #{action_id}", "Observe #{action_id}"],
-          'user_inputs' => ["input-#{action_id}"],
-          'expected_outputs' => ["output-#{action_id}"],
-          'required_evidence_types' => %w[mini_click screenshot fixture log state_receipt]
-        }
-      ]
-    end
-
-    write_file('outputs/live-logs/customer-ui.log', "attached before launch\nworkflow complete\n")
-    @payload = {
-      'app' => 'SaneHosts',
-      'host' => 'sane-mini.local',
-      'status' => 'passed',
-      'execution_mode' => 'executed',
-      'generated_at' => Time.now.utc.iso8601,
-      'manifest_sha256' => MANIFEST_SHA,
-      'source_fingerprint' => SOURCE_FINGERPRINT,
-      'app_git_sha' => APP_SHA,
-      'saneui_git_sha' => SANEUI_SHA,
-      'live_log' => 'outputs/live-logs/customer-ui.log',
-      'screenshots' => [],
-      'action_results' => {}
+    @sweep = Sweep.new
+    @id = 'profile-lifecycle-actions'
+    @build = 'a' * 64
+    @image = 'b' * 64
+    @event = { 'step' => 1, 'before' => 'Empty list', 'action' => 'press Create', 'after' => 'QA Active, 0 entries' }
+    @session = {
+      'configuration' => 'Release', 'commit' => `git rev-parse HEAD`.strip, 'scope' => 'isolated fixture',
+      'action_id' => @id, 'build_sha256' => @build, 'screenshot_sha256' => @image,
+      'pid' => 423, 'hosts_before' => 'c' * 64, 'hosts_after' => 'c' * 64, 'hosts_unchanged' => true
     }
+  end
 
-    @action_ids.each do |action_id|
-      screenshot = "outputs/customer-ui/#{action_id}.png"
-      click = "outputs/customer-ui/#{action_id}-click.json"
-      fixture = "outputs/customer-ui/#{action_id}-fixture.json"
-      state = "outputs/customer-ui/#{action_id}-state.json"
-      write_file(screenshot, "png-#{action_id}")
-      write_json(
-        click,
-        'app' => 'SaneHosts',
-        'host' => 'sane-mini.local',
-        'status' => 'passed',
-        'execution_mode' => 'executed',
-        'action_id' => action_id,
-        'screenshot' => screenshot,
-        'clicks' => [
-          {
-            'control' => "control-#{action_id}",
-            'action' => 'click',
-            'observed_result' => "observed-#{action_id}",
-            'performed_at' => Time.now.utc.iso8601
-          }
-        ]
-      )
-      write_json(fixture, 'status' => 'established', 'action_id' => action_id)
-      write_json(state, 'state' => 'passed', 'actions' => [action_id])
-
-      evidence = [
-        { 'type' => 'mini_click', 'detail' => "Clicked #{action_id}", 'path' => click },
-        { 'type' => 'screenshot', 'detail' => "Observed #{action_id}", 'path' => screenshot },
-        { 'type' => 'fixture', 'detail' => "Fixture for #{action_id}", 'path' => fixture },
-        { 'type' => 'log', 'detail' => "Live log for #{action_id}", 'path' => @payload.fetch('live_log') },
-        { 'type' => 'state_receipt', 'detail' => "State for #{action_id}", 'path' => state }
-      ]
-      @payload['screenshots'] << screenshot
-      @payload['action_results'][action_id] = {
-        'status' => 'passed',
-        'proof_level' => 'live_ui',
-        'workflow' => {
-          'executed' => true,
-          'runner' => 'mini-ui-executor',
-          'outcome' => "#{action_id} completed",
-          'steps_completed' => @manifest_actions.fetch(action_id).fetch('steps'),
-          'artifacts' => evidence.map { |item| item.fetch('path') }
-        },
-        'functional_state' => {
-          'status' => 'established',
-          'detail' => "#{action_id} fixture loaded"
-        },
-        'inputs' => @manifest_actions.fetch(action_id).fetch('user_inputs'),
-        'output_assertions' => @manifest_actions.fetch(action_id).fetch('expected_outputs'),
-        'live_log' => @payload.fetch('live_log'),
-        'safe_boundaries' => action_id == 'bounded-action' ? ['Stopped before privileged write'] : [],
-        'evidence' => evidence
-      }
+  def with_session
+    Dir.mktmpdir('sanehosts-evidence-', Sweep::OUTPUT_DIR) do |dir|
+      log = File.join(dir, 'app.log')
+      File.write(log, 'SaneHosts[423:abc] launched')
+      fixture = File.join(dir, 'fixture.json')
+      File.write(fixture, JSON.generate(action_id: @id, status: 'established', initial: { profiles: [] }, final: { profiles: ['QA'] }))
+      @session.merge!('fixture' => fixture, 'fixture_sha256' => Digest::SHA256.file(fixture).hexdigest,
+                      'app_log_sha256' => Digest::SHA256.file(log).hexdigest)
+      yield log, fixture
     end
   end
 
-  def teardown
-    FileUtils.remove_entry(@project_root) if @project_root && File.exist?(@project_root)
+  def verify(log)
+    @sweep.send(:verify_configuration!, @session, @build)
+    @sweep.send(:verify_session!, @session, @id, @build, @image, log)
   end
 
   def test_accepts_fresh_complete_executed_evidence
-    assert_same @payload, validator.validate!(@payload)
+    with_session { |log, fixture| assert_equal fixture, File.expand_path(verify(log)) }
+    @sweep.send(:check_steps!, @id, [@event], [@event], [])
   end
 
   def test_rejects_synthetic_completed_step_claim
-    @payload['action_results']['first-action']['workflow']['executed'] = false
-
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/workflow must declare executed=true/, error.message)
+    assert_raises(RuntimeError) { @sweep.send(:check_steps!, @id, [@event], [@event.merge('after' => 'Click Create')], []) }
   end
 
   def test_rejects_click_receipt_without_real_clicks
-    write_json(
-      'outputs/customer-ui/first-action-click.json',
-      'app' => 'SaneHosts',
-      'host' => 'sane-mini.local',
-      'status' => 'passed',
-      'execution_mode' => 'executed',
-      'action_id' => 'first-action',
-      'screenshot' => 'outputs/customer-ui/first-action.png',
-      'clicks' => []
-    )
-
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/has no executed clicks/, error.message)
+    assert_raises(RuntimeError) { @sweep.send(:check_steps!, @id, [@event], [], []) }
+    assert_raises(RuntimeError) { @sweep.send(:check_steps!, @id, [], [], []) }
   end
 
-  def test_rejects_missing_action_result
-    @payload['action_results'].delete('bounded-action')
-
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/misses action.*bounded-action/, error.message)
+  def test_rejects_wrong_or_missing_action
+    with_session do |log, _|
+      @session['action_id'] = 'different'
+      assert_raises(RuntimeError) { verify(log) }
+      @session.delete('action_id')
+      assert_raises(KeyError) { verify(log) }
+    end
   end
 
   def test_rejects_click_receipt_bound_to_another_screenshot
-    write_json(
-      'outputs/customer-ui/first-action-click.json',
-      'app' => 'SaneHosts',
-      'host' => 'sane-mini.local',
-      'status' => 'passed',
-      'execution_mode' => 'executed',
-      'action_id' => 'first-action',
-      'screenshot' => 'outputs/customer-ui/bounded-action.png',
-      'clicks' => [
-        {
-          'control' => 'first-control',
-          'action' => 'click',
-          'observed_result' => 'first result',
-          'performed_at' => Time.now.utc.iso8601
-        }
-      ]
-    )
-
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/does not bind its screenshot/, error.message)
+    with_session do |log, _|
+      @session['screenshot_sha256'] = 'd' * 64
+      assert_raises(RuntimeError) { verify(log) }
+    end
   end
 
   def test_rejects_reused_screenshot
-    reused = @payload['action_results']['first-action']['evidence'].find { |item| item['type'] == 'screenshot' }.fetch('path')
-    bounded = @payload['action_results']['bounded-action']
-    bounded['evidence'].find { |item| item['type'] == 'screenshot' }['path'] = reused
-    bounded['workflow']['artifacts'] = bounded['evidence'].map { |item| item.fetch('path') }
-    click_path = bounded['evidence'].find { |item| item['type'] == 'mini_click' }.fetch('path')
-    click_receipt = JSON.parse(File.read(File.join(@project_root, click_path)))
-    click_receipt['screenshot'] = reused
-    write_json(click_path, click_receipt)
-    @payload['screenshots'] = [reused]
-
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/screenshot is reused/, error.message)
+    @sweep.send(:check_capture!, @id, @image, [])
+    assert_raises(RuntimeError) { @sweep.send(:check_capture!, 'another', @image, []) }
   end
 
   def test_rejects_stale_source_binding
-    @payload['source_fingerprint'] = 'different-source'
-
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/source fingerprint is stale/, error.message)
+    @session['commit'] = 'different-source'
+    assert_raises(RuntimeError) { @sweep.send(:verify_configuration!, @session, @build) }
   end
 
-  def test_rejects_missing_safe_boundary
-    @payload['action_results']['bounded-action']['safe_boundaries'] = []
+  def test_rejects_missing_safe_boundary_or_changed_hosts
+    with_session do |log, _|
+      @session.delete('hosts_unchanged')
+      assert_raises(KeyError) { verify(log) }
+      @session.merge!('hosts_unchanged' => true, 'hosts_after' => 'd' * 64)
+      assert_raises(RuntimeError) { verify(log) }
+    end
+  end
 
-    error = assert_raises(RuntimeError) { validator.validate!(@payload) }
-    assert_match(/missing explicit safe-boundary/, error.message)
+  def test_rejects_another_process_and_empty_fixture
+    with_session do |log, fixture|
+      @session['pid'] = 999
+      assert_raises(RuntimeError) { verify(log) }
+      @session['pid'] = 423
+      File.write(fixture, '{}')
+      @session['fixture_sha256'] = Digest::SHA256.file(fixture).hexdigest
+      assert_raises(RuntimeError) { verify(log) }
+    end
   end
 
   def test_runner_requires_external_execution_evidence
-    assert_raises(OptionParser::MissingArgument) { CustomerUIActionSweep.new([]) }
+    assert_raises(OptionParser::MissingArgument) { Sweep.execution_path([]) }
   end
 
   def test_command_line_passes_argv_to_the_runner
     script = File.expand_path('customer_ui_action_sweep.rb', __dir__)
     stdout, stderr, status = Open3.capture3(RbConfig.ruby, script, '--help')
-
     assert status.success?, stderr
     assert_includes stdout, '--execution-evidence PATH'
-  end
-
-  private
-
-  def validator
-    SaneHostsExecutionEvidenceValidator.new(
-      project_root: @project_root,
-      action_ids: @action_ids,
-      manifest_actions: @manifest_actions,
-      manifest_sha256: MANIFEST_SHA,
-      source_fingerprint: SOURCE_FINGERPRINT,
-      app_git_sha: APP_SHA,
-      saneui_git_sha: SANEUI_SHA,
-      safe_boundary_action_ids: ['bounded-action']
-    )
-  end
-
-  def write_json(path, payload)
-    write_file(path, JSON.pretty_generate(payload))
-  end
-
-  def write_file(path, content)
-    full_path = File.join(@project_root, path)
-    FileUtils.mkdir_p(File.dirname(full_path))
-    File.write(full_path, content)
+    assert_equal 'results.json', Sweep.execution_path(%w[--execution-evidence results.json])
   end
 end

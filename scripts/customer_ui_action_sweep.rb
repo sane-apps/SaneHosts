@@ -5,13 +5,12 @@ require 'digest'
 require 'fileutils'
 require 'json'
 require 'open3'
+require 'optparse'
 require 'socket'
 require 'time'
 require 'yaml'
 
-# Honest Clip/Video/Click-style structured coverage for SaneHosts.
-# Produces observed screenshot digests + source/test guards.
-# Does NOT invent live click completion, hosts-file mutation, or admin auth.
+# Import observations from the Mini GUI run. Manifest steps are identifiers only.
 # Legacy scripts/customer_ui_action_executor.rb receipts are revoked by contract.
 class SaneHostsCustomerUIActionSweep
   # The shared release check launches one SaneHosts before this sweep runs,
@@ -91,8 +90,8 @@ class SaneHostsCustomerUIActionSweep
     ],
     'profile-lifecycle-actions' => [
       ['SaneHostsPackage/Sources/SaneHostsFeature/Views/ProfileCreationSheets.swift', 'struct NewProfileSheet'],
-      ['SaneHostsPackage/Sources/SaneHostsFeature/Views/ProfileCreationSheets.swift', 'try? await store.create(name: name, colorTag: selectedColor)'],
-      ['SaneHostsPackage/Sources/SaneHostsFeature/Views/MainView+Actions.swift', 'try? await store.duplicate(profile: profile)'],
+      ['SaneHostsPackage/Sources/SaneHostsFeature/Views/ProfileCreationSheets.swift', 'try await onCreated(store.create(name: name, colorTag: selectedColor))'],
+      ['SaneHostsPackage/Sources/SaneHostsFeature/Views/MainView+Actions.swift', 'let copy = try await store.duplicate(profile: profile)'],
       ['SaneHostsPackage/Sources/SaneHostsFeature/Views/MergeProfilesSheet.swift', 'struct MergeProfilesSheet'],
       ['SaneHostsPackage/Sources/SaneHostsFeature/Views/MainView+Actions.swift', 'exportProfile(profile)'],
       ['SaneHostsPackage/Sources/SaneHostsFeature/Views/MainView+Actions.swift', 'deleteWithConfirmation()'],
@@ -182,33 +181,17 @@ class SaneHostsCustomerUIActionSweep
     ]
   }.freeze
 
-  BLOCKED_COMPLETION_NOTES = {
-    'menu-bar-profile-actions' => 'Activation/deactivation menu items prove the safe route only; full admin authorization and real /etc/hosts mutation are not completed by this sweep.',
-    'dock-and-app-menu-commands' => 'Turn Off Protection is verified to reach the deactivation route only; this sweep does not perform a privileged hosts-file write.',
-    'profile-lifecycle-actions' => 'Export/delete are covered by source/store proof and confirmation surfaces, not destructive live customer data removal.',
-    'preset-template-import-actions' => 'Remote blocklist and custom URL flows are verified through source and local fixture tests; this sweep does not depend on external network availability.',
-    'activation-deactivation-hosts-write' => 'Full activation/deactivation requires administrator authorization and writes /etc/hosts; this sweep verifies the safe first surface and isolated generated-content fixtures only.',
-    'bulk-entry-actions' => 'Bulk delete is verified through source/store proof only; live destructive entry deletion requires an isolated fixture.',
-    'settings-license-about-update-support' => 'Live Sparkle update checks and Report a Bug sends are verified to the safe surface only.',
-    'persistence-security-and-release-surfaces' => 'Privileged helper and fallback writes are represented by validation proof only; this sweep does not perform privileged copy to /etc/hosts.'
-  }.freeze
+  EXECUTABLE = '/Applications/SaneHosts.app/Contents/MacOS/SaneHosts'
 
-  # 1.1.27 Mini captures (12 Nov 2026). Each image shows the surface it covers.
-  # Every image lives under outputs/customer-ui/: a run routed to the Mini copies that folder
-  # but not outputs/visual-audit-* (SaneMaster route sync), so images kept elsewhere go missing.
-  SCREENSHOT_BY_ACTION = {
-    'onboarding-and-tutorial-entry' => 'outputs/customer-ui/portfolio-20261112/onboarding-and-tutorial-entry.png',
-    'menu-bar-profile-actions' => 'outputs/customer-ui/portfolio-20261112/menu-bar-profile-actions.png',
-    'dock-and-app-menu-commands' => 'outputs/customer-ui/portfolio-20261112/dock-and-app-menu-commands.png',
-    'quick-actions-and-paid-access-gates' => 'outputs/customer-ui/portfolio-20261112/quick-actions-and-paid-access-gates.png',
-    'profile-lifecycle-actions' => 'outputs/customer-ui/portfolio-20261112/profile-lifecycle-actions.png',
-    'preset-template-import-actions' => 'outputs/customer-ui/portfolio-20261112/preset-template-import-actions.png',
-    'activation-deactivation-hosts-write' => 'outputs/customer-ui/portfolio-20261112/activation-deactivation-hosts-write.png',
-    'entry-crud-search-toggle-actions' => 'outputs/customer-ui/portfolio-20261112/entry-crud-search-toggle-actions.png',
-    'bulk-entry-actions' => 'outputs/customer-ui/portfolio-20261112/bulk-entry-actions.png',
-    'settings-license-about-update-support' => 'outputs/customer-ui/portfolio-20261112/settings-license-about-update-support.png',
-    'persistence-security-and-release-surfaces' => 'outputs/customer-ui/portfolio-20261112/persistence-security-and-release-surfaces.png'
-  }.freeze
+  def self.execution_path(argv)
+    options = OptionParser.new
+    path = nil
+    options.on('--execution-evidence PATH') { |value| path = value }
+    rest = options.parse(argv)
+    raise OptionParser::MissingArgument, '--execution-evidence PATH' unless path
+    raise OptionParser::InvalidArgument, rest.join(' ') unless rest.empty?
+    path
+  end
 
   def initialize
     @started_at = Time.now.utc
@@ -221,7 +204,7 @@ class SaneHostsCustomerUIActionSweep
     @used_digests = {}
   end
 
-  def run
+  def run(path)
     Dir.chdir(PROJECT_ROOT) do
       require_mini!
       refuse_competing_instances!
@@ -231,14 +214,11 @@ class SaneHostsCustomerUIActionSweep
       @actions = manifest.fetch('actions').reject { |action| action['release_required'] == false }
       @action_ids = @actions.map { |action| action.fetch('id') }
       validate_action_guards!
-      assign_unique_screenshots!
-      write_runtime_artifacts!
-      build_action_results!
+      load_observations!(path)
       write_receipt!
       verify_written_receipt!
       puts "Customer UI execution receipt accepted: #{relative(RECEIPT_PATH)}"
       puts "Transcript: #{@artifacts.fetch(:runtime_log)}"
-      puts 'Claim boundary: structured Mini coverage only; not live admin auth, /etc/hosts mutation, or live click completion.'
     end
   rescue StandardError => e
     warn "Customer UI action sweep failed: #{e.message}"
@@ -300,172 +280,156 @@ class SaneHostsCustomerUIActionSweep
     @transcript << "source_guards=passed actions=#{@action_ids.length}"
   end
 
-  def assign_unique_screenshots!
-    pool = screenshot_pool
-    @action_ids.each do |action_id|
-      preferred = SCREENSHOT_BY_ACTION[action_id]
-      chosen = nil
-      if preferred && valid_screenshot?(preferred)
-        digest = Digest::SHA256.file(File.join(PROJECT_ROOT, preferred)).hexdigest
-        chosen = preferred unless @used_digests.key?(digest)
-      end
-      unless chosen
-        pool.each do |candidate|
-          digest = Digest::SHA256.file(File.join(PROJECT_ROOT, candidate)).hexdigest
-          next if @used_digests.key?(digest)
-          next unless valid_screenshot?(candidate)
+  def observed_file(path, executable = EXECUTABLE)
+    absolute = File.realpath(path)
+    unless absolute.start_with?(File.realpath(OUTPUT_DIR) + '/') && File.size?(absolute) && File.file?(absolute)
+      raise "invalid evidence path: #{path}"
+    end
+    raise "November portfolio evidence: #{path}" if absolute.include?('20261112')
 
-          chosen = candidate
-          break
+    raise "stale evidence: #{path}" unless File.mtime(absolute) > File.mtime(executable) && File.mtime(absolute) <= Time.now
+    relative(absolute)
+  end
+
+  def observed_text(value, forbidden)
+    raise 'missing observed state' unless value.is_a?(String) && !value.strip.empty?
+    normalized = value.downcase.split.join(' ')
+    if forbidden.any? { |text| normalized == text || (text.size >= 12 && normalized.include?(text)) }
+      raise 'copied manifest text is not an observation'
+    end
+    value.strip
+  end
+
+  # Original November 12 images and December 14–15 receipts, even after renaming.
+  REVOKED_IMAGES = File.readlines(File.join(__dir__, 'customer_ui_revoked_screenshots.sha256'), chomp: true).freeze
+  TRIAL_LABEL = 'QA build, same commit, fixture flag on'
+  TRIAL_ACTIONS = %w[onboarding-and-tutorial-entry quick-actions-and-paid-access-gates].freeze
+
+  def verify_configuration!(session, release_hash, qa: false)
+    label = qa ? TRIAL_LABEL : 'Release'
+    raise "expected #{label} capture" unless session.fetch('configuration') == label
+    sha = session.fetch('build_sha256')
+    raise 'incorrect executable for capture' unless sha.match?(/\A[0-9a-f]{64}\z/) && (sha == release_hash) != qa
+    raise 'stale source revision' unless session.fetch('commit') == `git rev-parse HEAD`.strip
+    return unless qa
+
+    raise 'QA evidence restricted to trial paths' unless TRIAL_ACTIONS.include?(session.fetch('action_id'))
+    raise 'QA evidence requires a fixture flag' unless session.fetch('fixture_flag') == 'DEBUG'
+  end
+
+  def check_capture!(id, digest, old_hashes)
+    if REVOKED_IMAGES.include?(digest) || old_hashes.include?(digest) || @used_digests.key?(digest)
+      raise "#{id}: reused screenshot"
+    end
+    @used_digests[digest] = id
+  end
+
+  def verify_session!(record, id, build, digest, log)
+    raise "#{id}: wrong action session" unless record.fetch('action_id') == id
+    raise "#{id}: wrong session binary" unless record.fetch('build_sha256') == build
+    raise "#{id}: wrong session screenshot" unless record.fetch('screenshot_sha256') == digest
+    pid = record.fetch('pid')
+    raise "#{id}: invalid app PID" unless pid.is_a?(Integer) && pid.positive?
+    raise "#{id}: wrong app session" unless File.foreach(log).any? { |line| line.include?("SaneHosts[#{pid}:") }
+    raise "#{id}: unrelated app log" unless record.fetch('app_log_sha256') == Digest::SHA256.file(log).hexdigest
+    hashes = %w[hosts_before hosts_after].map { |key| record.fetch(key) }
+    unless hashes.uniq.size == 1 && hashes.first.match?(/\A[0-9a-f]{64}\z/) && record.fetch('hosts_unchanged') == true
+      raise "#{id}: real hosts file changed during isolated sweep"
+    end
+    fixture = observed_file(record.fetch('fixture'))
+    raise "#{id}: wrong fixture" unless Digest::SHA256.file(fixture).hexdigest == record.fetch('fixture_sha256')
+    state = JSON.parse(File.read(fixture))
+    unless state['action_id'] == id && state['status'] == 'established' && %w[initial final].all? { |key| state[key].is_a?(Hash) && !state[key].empty? }
+      raise "#{id}: missing fixture readback"
+    end
+    fixture
+  end
+
+  def check_steps!(id, steps, events, forbidden)
+    raise "#{id}: missing executed events" unless steps.any? && steps.size == events.size
+    seen = {}
+    steps.each_with_index do |step, index|
+      raise "#{id}: missing step #{index + 1}" unless step.fetch('step') == index + 1
+      event = events.fetch(index)
+      raise "#{id}: trace order mismatch" unless event == step
+      values = %w[before action after].map { |key| observed_text(step.fetch(key), forbidden).downcase.split.join(' ') }
+      raise "#{id}: no state transition" if values.first == values.last
+      raise "#{id}: repeated observation" if seen.key?(values)
+      seen[values] = true
+    end
+  end
+
+  def load_observations!(path)
+    observations = JSON.parse(File.read(observed_file(path)))
+    build = Digest::SHA256.file(EXECUTABLE).hexdigest
+    old_images = Dir.glob(File.join(PROJECT_ROOT, 'outputs', '{customer-ui/portfolio-20261112,visual-audit-20261112-*}', '**', '*.png'))
+    old_hashes = old_images.map { |file| Digest::SHA256.file(file).hexdigest }
+    @actions.each do |action|
+      id = action.fetch('id')
+      row = observations.fetch(id)
+      raise "#{id}: build mismatch" unless row.fetch('build_sha256') == build
+      raise "#{id}: execution failed" unless row.fetch('status') == 'passed'
+      raise "#{id}: proof level mismatch" unless row.fetch('proof_level') == action.fetch('required_proof_level')
+      shot = observed_file(row.fetch('screenshot'))
+      log = observed_file(row.fetch('app_log'))
+      trace = observed_file(row.fetch('trace'))
+      digest = Digest::SHA256.file(shot).hexdigest
+      raise "#{id}: invalid screenshot" unless valid_screenshot?(shot) && digest == row.fetch('screenshot_sha256')
+      check_capture!(id, digest, old_hashes)
+      raise "#{id}: trace mismatch" unless Digest::SHA256.file(trace).hexdigest == row.fetch('trace_sha256')
+      session = JSON.parse(File.read(trace))
+      verify_configuration!(session, build)
+      fixture = verify_session!(session, id, build, digest, log)
+      @screenshots[id] = shot
+      forbidden = @actions.flat_map { |entry| %w[user_inputs expected_outputs steps].flat_map { |key| Array(entry[key]) } }
+      forbidden += Array(action.dig('functional_state', 'setup_steps'))
+      forbidden << action.dig('functional_state', 'description')
+      forbidden = forbidden.compact.map { |text| text.downcase.split.join(' ') }
+      steps = row.fetch('observations')
+      raise "#{id}: incomplete observations" unless steps.is_a?(Array) && steps.size == action.fetch('steps').size
+      check_steps!(id, steps, session.fetch('events'), forbidden)
+      raise "#{id}: missing explicit safe boundary" unless session.fetch('scope') == 'isolated fixture'
+      artifacts = { 'screenshot' => shot, 'log' => log, 'mini_runtime' => trace }
+      state = write_json_artifact("#{id}.json", row.merge('action_id' => id, 'state' => 'established'))
+      artifacts['fixture'] = fixture
+      if TRIAL_ACTIONS.include?(id)
+        trials = row.fetch('trial_sessions')
+        raise "#{id}: missing trial sessions" if !trials.is_a?(Array) || trials.empty?
+        trials.each do |trial_path|
+          trial_file = observed_file(trial_path)
+          trial = JSON.parse(File.read(trial_file))
+          verify_configuration!(trial, build, qa: true)
+          image = observed_file(trial.fetch('screenshot'))
+          trial_log = observed_file(trial.fetch('app_log'))
+          trial_digest = Digest::SHA256.file(image).hexdigest
+          raise "#{id}: invalid trial photo" unless valid_screenshot?(image)
+          check_capture!(id, trial_digest, old_hashes)
+          verify_session!(trial, id, trial.fetch('build_sha256'), trial_digest, trial_log)
+          observed_text(trial.fetch('outcome'), forbidden)
         end
       end
-      raise "No unique screenshot available for #{action_id}" unless chosen
-
-      digest = Digest::SHA256.file(File.join(PROJECT_ROOT, chosen)).hexdigest
-      @used_digests[digest] = action_id
-      @screenshots[action_id] = chosen
-      @transcript << "screenshot=#{action_id}=#{chosen} sha256=#{digest[0, 12]}"
-    end
-  end
-
-  def write_runtime_artifacts!
-    running = `pgrep -x SaneHosts 2>/dev/null`.lines.map(&:strip).reject(&:empty?).length
-    @artifacts[:mini_runtime] = write_json_artifact(
-      'mini-runtime-evidence.json',
-      generated_at: @started_at.iso8601,
-      host: Socket.gethostname,
-      app: APP_NAME,
-      runner: relative(__FILE__),
-      proof_type: 'mixed_source_and_runtime',
-      note: 'Mini source/test guards plus observed screenshot digests from customer-ui portfolio and visual-audit captures. Structured coverage only; not live admin authorization, /etc/hosts mutation, or live click completion.',
-      running_sanehosts_processes: running,
-      actions: @action_ids.map do |action_id|
-        action = @actions.find { |row| row.fetch('id') == action_id }
-        shot = @screenshots.fetch(action_id)
-        abs = File.join(PROJECT_ROOT, shot)
-        {
-          id: action_id,
-          surfaces: Array(action['surfaces']),
-          inputs: Array(action['user_inputs']),
-          expected_outputs: Array(action['expected_outputs']),
-          screenshot: shot,
-          observed_screenshot_sha256: Digest::SHA256.file(abs).hexdigest,
-          observed_screenshot_bytes: File.size(abs),
-          source_guards_verified: SOURCE_GUARDS.fetch(action_id).length,
-          completion_scope: 'structured_coverage_only'
-        }
-      end
-    )
-
-    @artifacts[:fixture] = write_json_artifact(
-      'fixture-state.json',
-      generated_at: @started_at.iso8601,
-      action_id: 'shared-fixture',
-      actions: @action_ids,
-      status: 'established',
-      state: 'established',
-      fixture_root: 'outputs/customer-ui/portfolio-20261112/',
-      proof_files: @screenshots.values
-    )
-
-    @artifacts[:state_receipt] = write_json_artifact(
-      'state-receipt.json',
-      generated_at: @started_at.iso8601,
-      app: APP_NAME,
-      host: Socket.gethostname,
-      action_id: 'shared-state',
-      actions: @action_ids,
-      status: 'established',
-      state: 'established',
-      verified_surfaces: @action_ids,
-      proof_type: 'observed_structured_state'
-    )
-
-    @artifacts[:runtime_log] = write_text_artifact(
-      'customer-action-runtime.log',
-      [
-        "Generated: #{@started_at.iso8601}",
-        "Host: #{Socket.gethostname}",
-        "Actions: #{@action_ids.join(', ')}",
-        "Screenshots: #{@screenshots.values.join(', ')}",
-        'Mode: structured Mini coverage with observed digests; no fake live click proof; no /etc/hosts mutation',
-        *@transcript
-      ].join("\n")
-    )
-  end
-
-  def build_action_results!
-    @actions.each do |action|
-      action_id = action.fetch('id')
-      evidence_items = SOURCE_GUARDS.fetch(action_id).map do |path, needle|
-        detail = needle ? "#{path} contains #{needle.inspect}" : "#{path} exists as isolated fixture proof"
-        evidence(proof_type(path), detail)
-      end
-
-      required_types = Array(action['required_evidence_types']).map(&:to_s)
-      if required_types.include?('mini_runtime')
-        evidence_items << evidence(
-          'mini_runtime',
-          "Observed Mini runtime metadata for #{action_id}",
-          path: @artifacts.fetch(:mini_runtime)
-        )
-      end
-      if required_types.include?('screenshot') || required_types.include?('mini_runtime')
-        evidence_items << evidence(
-          'screenshot',
-          "Observed Mini screenshot for #{action_id}",
-          path: @screenshots.fetch(action_id)
-        )
-      end
-      if required_types.include?('fixture')
-        evidence_items << evidence(
-          'fixture',
-          "Fixture/media state for #{action_id}",
-          path: relative(first_existing_fixture(action))
-        )
-      end
-      if required_types.include?('state_receipt')
-        evidence_items << evidence(
-          'state_receipt',
-          "Observed structured state receipt for #{action_id}",
-          path: @artifacts.fetch(:state_receipt)
-        )
-      end
-      if required_types.include?('log')
-        evidence_items << evidence(
-          'log',
-          "Runtime log for #{action_id}",
-          path: @artifacts.fetch(:runtime_log)
-        )
-      end
-      if BLOCKED_COMPLETION_NOTES.key?(action_id)
-        evidence_items << evidence('safe_scope', BLOCKED_COMPLETION_NOTES.fetch(action_id))
-      end
-
-      @action_results[action_id] = {
-        coverage_status: 'covered',
-        completion_scope: 'structured_coverage_only',
-        proof_level: action.fetch('required_proof_level'),
-        functional_state: {
-          status: 'established',
-          detail: functional_state_detail(action)
-        },
-        declared_inputs: Array(action['user_inputs']),
-        covered_assertions: Array(action['expected_outputs']),
+      artifacts['state_receipt'] = state if action.fetch('required_evidence_types').include?('state_receipt')
+      @action_results[id] = {
+        status: row.fetch('status'), proof_level: row.fetch('proof_level'), build_sha256: build,
+        configuration: session.fetch('configuration'),
+        trial_evidence: Array(row['trial_sessions']).map { |file| { label: TRIAL_LABEL, path: file } },
+        functional_state: { status: 'established', detail: steps.first.fetch('before') },
+        inputs: steps.map { |step| step.fetch('action') },
+        output_assertions: steps.map { |step| step.fetch('after') },
         workflow: {
-          runner: relative(__FILE__),
-          outcome: "#{action['title']} covered by structured Mini source, visual, fixture, and runtime evidence; not live click/admin hosts-write completion proof",
-          completion_scope: 'structured_coverage_only',
-          steps_covered: Array(action['steps']),
-          artifacts: evidence_items.map { |item| item[:path] }.compact
+          runner: relative(__FILE__), outcome: steps.last.fetch('after'),
+          steps_completed: steps.map { |step| action.fetch('steps').fetch(step.fetch('step') - 1) },
+          artifacts: artifacts.values.uniq
         },
-        evidence: evidence_items
+        evidence: artifacts.map { |type, file| evidence(type, "#{id} #{type} sha256=#{Digest::SHA256.file(file).hexdigest}", path: file) }
       }
+      @transcript << "#{id} #{build} #{digest} #{trace}"
     end
+    @artifacts[:runtime_log] = write_text_artifact('customer-action-runtime.log', @transcript.join("\n"))
   end
 
   def write_receipt!
-    report = customer_ui_contract_report_before_receipt
+    report = customer_ui_contract_report
     receipt = {
       app: APP_NAME,
       status: 'passed',
@@ -477,22 +441,16 @@ class SaneHostsCustomerUIActionSweep
       action_results: @action_results,
       screenshots: @screenshots.values,
       evidence: {
-        sweep_mode: 'Mini structured customer-surface coverage with observed screenshot digests; no fake live click proof; no /etc/hosts mutation.',
+        sweep_mode: 'Mini GUI execution observations',
         transcript: @transcript,
-        artifacts: @artifacts,
-        blocked_completion_notes: BLOCKED_COMPLETION_NOTES,
-        claim_boundary: 'Structured coverage only. Does not perform administrator authorization, privileged /etc/hosts writes, live Sparkle update checks, or live support sends.'
+        artifacts: @artifacts
       }
     }
     payload = "#{JSON.pretty_generate(receipt)}\n"
-    File.write(RECEIPT_PATH, payload)
-    File.write(OUTPUT_RECEIPT_PATH, payload)
-  end
-
-  def customer_ui_contract_report_before_receipt
-    FileUtils.rm_f(RECEIPT_PATH)
-    FileUtils.rm_f(OUTPUT_RECEIPT_PATH)
-    customer_ui_contract_report
+    [RECEIPT_PATH, OUTPUT_RECEIPT_PATH].each do |path|
+      FileUtils.cp(path, File.join(@artifact_dir, "prior-#{File.basename(File.dirname(path))}.json")) if File.file?(path)
+      File.write(path, payload)
+    end
   end
 
   def customer_ui_contract_report
@@ -512,20 +470,14 @@ class SaneHostsCustomerUIActionSweep
     report = customer_ui_contract_report
     return if report['ok'] == true && Array(report['issues']).empty?
 
-    FileUtils.rm_f(RECEIPT_PATH)
-    FileUtils.rm_f(OUTPUT_RECEIPT_PATH)
+    [RECEIPT_PATH, OUTPUT_RECEIPT_PATH].each do |path|
+      prior = File.join(@artifact_dir, "prior-#{File.basename(File.dirname(path))}.json")
+      FileUtils.mv(path, File.join(@artifact_dir, "rejected-#{File.basename(File.dirname(path))}.json"))
+      FileUtils.cp(prior, path) if File.file?(prior)
+    end
     issues = Array(report['issues'])
     detail = issues.empty? ? 'shared customer UI contract returned ok=false' : issues.join(' | ')
     raise "Written customer UI receipt failed shared contract validation: #{detail}"
-  end
-
-  def functional_state_detail(action)
-    state = action['functional_state'] || {}
-    [
-      state['description'],
-      Array(state['setup_steps']).join(' '),
-      Array(state['fixture_paths']).join(', ')
-    ].compact.reject(&:empty?).join(' ')
   end
 
   def evidence(type, detail, path: nil)
@@ -535,15 +487,6 @@ class SaneHostsCustomerUIActionSweep
     item = { type: type, detail: detail }
     item[:path] = path if path
     item
-  end
-
-  def proof_type(path)
-    case path
-    when %r{Tests/}
-      'test_guard'
-    else
-      'source_guard'
-    end
   end
 
   def relative(path)
@@ -581,37 +524,12 @@ class SaneHostsCustomerUIActionSweep
     width >= 80 && height >= 80
   end
 
-  def screenshot_pool
-    roots = [
-      'outputs/customer-ui/portfolio-20261112',
-      'outputs/visual-audit-20261112-allowlist',
-      'outputs/visual-audit-20261112-lock'
-    ]
-    paths = roots.flat_map { |root| Dir.glob(File.join(PROJECT_ROOT, root, '**', '*.png')) }
-                 .select { |path| File.file?(path) }
-                 .reject { |path| path.include?('DerivedData') || path.include?('SourcePackages') || path.include?('fixture-home') }
-                 .map { |path| relative(path) }
-                 .uniq
-    preferred = SCREENSHOT_BY_ACTION.values.select { |path| paths.include?(path) }
-    (preferred + paths).uniq
-  end
-
-  def first_existing_fixture(action)
-    paths = Array(action.dig('functional_state', 'fixture_paths')).map do |path|
-      File.expand_path(path, PROJECT_ROOT)
-    end
-    paths << File.join(PROJECT_ROOT, 'outputs', 'customer-ui', 'portfolio-20261112', 'menu-bar-profile-actions.png')
-    paths << File.join(PROJECT_ROOT, @artifacts.fetch(:fixture))
-    paths.each do |path|
-      return path if File.file?(path)
-
-      if File.directory?(path)
-        fixture = Dir.glob(File.join(path, '*')).find { |candidate| File.file?(candidate) }
-        return fixture if fixture
-      end
-    end
-    raise("No fixture found for #{action.fetch('id')}")
-  end
 end
 
-SaneHostsCustomerUIActionSweep.new.run if File.expand_path($PROGRAM_NAME) == File.expand_path(__FILE__)
+if File.expand_path($PROGRAM_NAME) == File.expand_path(__FILE__)
+  begin
+    SaneHostsCustomerUIActionSweep.new.run(SaneHostsCustomerUIActionSweep.execution_path(ARGV))
+  rescue OptionParser::ParseError => e
+    abort e.message
+  end
+end
