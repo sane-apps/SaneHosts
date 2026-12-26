@@ -248,10 +248,11 @@ public final class HostsService {
     public func activateProfile(
         _ profile: Profile,
         allowlist: HostAllowlist = HostAllowlist(),
-        interactive: Bool = true
+        interactive: Bool = true,
+        requireOwnedSection: Bool = false
     ) async throws -> String? {
         let didWrite = try await rewrite(interactive: interactive) { file in
-            if !interactive {
+            if requireOwnedSection {
                 let owns = file.sectionProfileID.map { $0 == profile.id }
                     ?? (file.hadOldHeader && file.sectionProfileName == HostsSanitizer.comment(profile.name))
                 guard owns else { throw ForeignProtection() }

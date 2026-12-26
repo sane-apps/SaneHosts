@@ -146,7 +146,8 @@ public enum BlocklistUpdater {
                     interactive: interactive,
                     store: store,
                     hosts: hosts,
-                    allowlist: allowlist.allowlist
+                    allowlist: allowlist.allowlist,
+                    requireOwnedSection: !interactive
                 )
             } else {
                 try await store.save(profile: updated)

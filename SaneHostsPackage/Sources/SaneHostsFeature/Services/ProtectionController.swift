@@ -31,12 +31,14 @@ public enum ProtectionController {
         interactive: Bool,
         store: ProfileStore,
         hosts: HostsService,
-        allowlist: HostAllowlist
+        allowlist: HostAllowlist,
+        requireOwnedSection: Bool = false
     ) async throws -> String? {
         let warning = try await hosts.activateProfile(
             fullProfile,
             allowlist: allowlist,
-            interactive: interactive
+            interactive: interactive,
+            requireOwnedSection: requireOwnedSection
         )
         try await markActiveAfterWrite(fullProfile, store: store)
         return warning
