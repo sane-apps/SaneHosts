@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import XCTest
 
 /// Exercise the shipped views and read back both the isolated hosts file and
@@ -48,7 +49,7 @@ final class SaneHostsUITests: XCTestCase {
     private func button(_ label: String, in app: XCUIApplication) throws -> XCUIElement {
         let button = app.buttons[label].firstMatch
         // A button is in the hierarchy before the sheet animation exposes its hit point.
-        guard (button.exists || button.waitForExistence(timeout: 6)),
+        guard button.exists || button.waitForExistence(timeout: 6),
               button.wait(for: \.isHittable, toEqual: true, timeout: 3), button.isEnabled else {
             try capture("diagnostic-missing-control", app: app)
             throw WorkflowError.missing(label)
@@ -347,7 +348,7 @@ final class SaneHostsUITests: XCTestCase {
         print("HOSTS_UI real welcome sheet, seven pages, trial, purchase copy, Essentials, Help tutorial finish and skip")
     }
 
-    private enum Scenario { case paid, welcome, unpaid, expired }
+    private enum Scenario { case paid, welcome, activeTrial, lastDay, unpaid, expired }
 
     @MainActor
     private func withTestHost(_ scenario: Scenario, perform: @MainActor (URL, XCUIApplication) throws -> Void) throws {
@@ -377,8 +378,7 @@ final class SaneHostsUITests: XCTestCase {
             if app.state == .notRunning,
                let before, let info = try? files.attributesOfItem(atPath: home.path),
                info[.type] as? FileAttributeType == .typeDirectory, info[.systemFileNumber] as? NSNumber == before {
-                do { try files.removeItem(at: home) }
-                catch { XCTFail("Cannot release the temporary SaneHosts test folder") }
+                do { try files.removeItem(at: home) } catch { XCTFail("Cannot release the temporary SaneHosts test folder") }
             } else {
                 XCTFail("Could not confirm fixture ownership at exit")
             }
@@ -396,10 +396,16 @@ final class SaneHostsUITests: XCTestCase {
             app.launchEnvironment["SANEAPPS_FORCE_PRO_MODE"] = "1"
         case .unpaid:
             app.launchEnvironment["SANEAPPS_FORCE_FREE_MODE"] = "1"
-        case .welcome, .expired:
+        case .welcome, .activeTrial, .lastDay, .expired:
             app.launchEnvironment["SANEAPPS_FORCE_LICENSE_CHECK"] = "1"
             if scenario == .welcome { app.launchEnvironment["SANEHOSTS_CUSTOMER_UI_WELCOME"] = "1" }
-            let elapsed = scenario == .expired ? 16 * 86400 : 30
+            let elapsed: Int
+            switch scenario {
+            case .expired: elapsed = 16 * 86400
+            case .lastDay: elapsed = 13 * 86400 + 60
+            case .activeTrial: elapsed = 4 * 86400 + 60
+            default: elapsed = 30
+            }
             let started = Int(Date().timeIntervalSince1970) - elapsed
             app.launchArguments += ["-sanehosts.pro_trial.started_at", String(started)]
         }
@@ -410,6 +416,24 @@ final class SaneHostsUITests: XCTestCase {
         guard instance.bundleURL?.resolvingSymlinksInPath().path == host.resolvingSymlinksInPath().path else {
             throw WorkflowError.wrongBuild
         }
+        let executable = try XCTUnwrap(Bundle(url: host)?.executableURL)
+        let sha = SHA256.hash(data: try Data(contentsOf: executable, options: .mappedIfSafe))
+            .map { String(format: "%02x", $0) }.joined()
+        let git = Process()
+        git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        git.currentDirectoryURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        git.arguments = ["rev-parse", "HEAD"]
+        let pipe = Pipe()
+        git.standardOutput = pipe
+        try git.run()
+        git.waitUntilExit()
+        guard git.terminationStatus == 0 else { throw WorkflowError.wrongBuild }
+        let revision = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let receipt = XCTAttachment(string: [testID, sha, revision, String(describing: scenario)].joined(separator: " "))
+        receipt.name = "trial-host-" + String(describing: scenario)
+        receipt.lifetime = .keepAlways
+        add(receipt)
         try perform(home, app)
     }
 
@@ -496,6 +520,35 @@ final class SaneHostsUITests: XCTestCase {
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent("Profiles").path).count, 1)
             try readBack(home, active: false)
             print("HOSTS_UI six paid gates matched, dismissed, no profile writes or downloads")
+        }
+    }
+
+    @MainActor
+    func testTrialToolsAndLastDay() throws {
+        try withTestHost(.activeTrial) { home, app in
+            _ = try button("Enable Protection", in: app)
+            XCTAssertTrue(hasCopy("10 days left in trial", app: app))
+            try capture("trial-active", app: app)
+            let sheet = app.windows.firstMatch.sheets.firstMatch
+            for (label, tag) in [("New Empty Profile", "new"), ("Import Blocklist", "import"),
+                                 ("From Template", "template"), ("Merge Profiles", "merge")] {
+                try button(label, in: app).click()
+                guard sheet.waitForExistence(timeout: 5) else { throw WorkflowError.missing(label) }
+                XCTAssertFalse(hasCopy("One-time purchase", app: app))
+                try capture("trial-" + tag, app: app)
+                app.typeKey(.escape, modifierFlags: [])
+                guard sheet.waitForNonExistence(timeout: 5) else { throw WorkflowError.missing("Dismiss " + label) }
+            }
+            try button("Family Safe protection level", in: app).click()
+            XCTAssertTrue(hasCopy("Add Family Safe", app: app))
+            try capture("trial-family", app: app)
+            try readBack(home, active: false)
+        }
+        try withTestHost(.lastDay) { home, app in
+            _ = try button("Enable Protection", in: app)
+            XCTAssertTrue(hasCopy("1 day left in trial", app: app))
+            try capture("trial-last-day", app: app)
+            try readBack(home, active: false)
         }
     }
 

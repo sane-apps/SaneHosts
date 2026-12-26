@@ -9,6 +9,7 @@ require 'optparse'
 require 'socket'
 require 'time'
 require 'yaml'
+require_relative 'hosts_trial_result'
 
 # Import observations from the Mini GUI run. Manifest steps are identifiers only.
 # Legacy scripts/customer_ui_action_executor.rb receipts are revoked by contract.
@@ -389,6 +390,13 @@ class SaneHostsCustomerUIActionSweep
 
   def load_observations!(path)
     observations = JSON.parse(File.read(observed_file(path)))
+    native = observations['native_trials']
+    if native
+      trials_by_state = HostsTrialResult.read!(native.fetch('result'), native.fetch('host'), PROJECT_ROOT, EXECUTABLE) do |image|
+        raise 'Invalid UI test image' unless valid_screenshot?(relative(image))
+        check_capture!('native trial', Digest::SHA256.file(image).hexdigest, [])
+      end
+    end
     build = Digest::SHA256.file(EXECUTABLE).hexdigest
     old_images = Dir.glob(File.join(PROJECT_ROOT, 'outputs', '{customer-ui/portfolio-20261112,visual-audit-20261112-*}', '**', '*.png'))
     old_hashes = old_images.map { |file| Digest::SHA256.file(file).hexdigest }
@@ -421,9 +429,14 @@ class SaneHostsCustomerUIActionSweep
       artifacts = { 'screenshot' => shot, 'log' => log, 'mini_runtime' => trace }
       state = write_json_artifact("#{id}.json", row.merge('action_id' => id, 'state' => 'established'))
       artifacts['fixture'] = fixture
-      if TRIAL_ACTIONS.include?(id)
+      trial_evidence = []
+      if TRIAL_ACTIONS.include?(id) && native
+        states = id == 'quick-actions-and-paid-access-gates' ? %w[activeTrial lastDay expired] : %w[welcome]
+        trial_evidence = states.map { |key| trials_by_state.fetch(key).merge(result: native.fetch('result')) }
+      elsif TRIAL_ACTIONS.include?(id)
         trials = row.fetch('trial_sessions')
         raise "#{id}: missing trial sessions" if !trials.is_a?(Array) || trials.empty?
+        trial_evidence = trials.map { |file| { label: TRIAL_LABEL, path: file } }
         states = trials.map do |trial_path|
           trial_file = observed_file(trial_path)
           trial = JSON.parse(File.read(trial_file))
@@ -445,7 +458,7 @@ class SaneHostsCustomerUIActionSweep
       @action_results[id] = {
         status: row.fetch('status'), proof_level: row.fetch('proof_level'), build_sha256: build,
         configuration: session.fetch('configuration'),
-        trial_evidence: Array(row['trial_sessions']).map { |file| { label: TRIAL_LABEL, path: file } },
+        trial_evidence: trial_evidence,
         functional_state: { status: 'established', detail: steps.first.fetch('before') },
         inputs: steps.map { |step| step.fetch('action') },
         output_assertions: steps.map { |step| step.fetch('after') },
