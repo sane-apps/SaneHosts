@@ -30,13 +30,17 @@ public struct HostsFileText: Sendable {
 
     init(text: String) {
         let lines = Self.lines(of: text)
+        var legacySectionPending = false
         var index = 0
         while index < lines.count {
             let line = lines[index]
             if Self.trimmed(line) == "# Managed by SaneHosts" {
                 hadOldHeader = true
+                legacySectionPending = true
                 index = Self.endOfOldHeader(in: lines, from: index)
-            } else if line.hasPrefix(Self.sectionStart) {
+            } else if line.hasPrefix(Self.sectionStart),
+                      legacySectionPending || Self.hasOwnershipMarker(in: lines, from: index) {
+                legacySectionPending = false
                 index = readSection(in: lines, from: index)
             } else {
                 outsideLines.append(line)
@@ -80,6 +84,19 @@ public struct HostsFileText: Sendable {
             index += 1
         }
         return index
+    }
+
+    // Old writers emitted a single section after their header. New ones
+    // identify each section locally. A generic profile label belongs to the user.
+    private static func hasOwnershipMarker(in lines: [String], from start: Int) -> Bool {
+        for line in lines.dropFirst(start + 1) {
+            if line.hasPrefix(sectionStart) || line.hasPrefix(sectionEnd) { return false }
+            if line.hasPrefix(sectionNote), trimmed(line) == sectionNote { return true }
+            if line.hasPrefix(sectionID), UUID(uuidString: trimmed(String(line.dropFirst(sectionID.count)))) != nil {
+                return true
+            }
+        }
+        return false
     }
 
     private mutating func readSection(in lines: [String], from start: Int) -> Int {

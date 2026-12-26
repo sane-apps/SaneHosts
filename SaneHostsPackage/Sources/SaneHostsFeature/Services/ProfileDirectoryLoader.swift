@@ -4,6 +4,7 @@ import OSLog
 private let logger = Logger(subsystem: "com.mrsane.SaneHosts", category: "ProfileStore")
 
 struct LoadResult: Sendable {
+    var unreadable: [String]
     var validProfiles: [Profile]
     var corruptedFiles: [(URL, ProfileBackupArchive.FileStamp)]
 }
@@ -25,7 +26,7 @@ struct ProfileDirectoryLoader {
 
     /// Returns the loaded profiles, unsorted. Corrupted files are recovered
     /// from backup and re-persisted via `saveRecovered`, or quarantined.
-    func load(saveRecovered: @MainActor (Profile) async throws -> Void) async throws -> [Profile] {
+    func load(saveRecovered: @MainActor (Profile) async throws -> Void) async throws -> (profiles: [Profile], unreadable: [String]) {
         let profilesDir = profilesDirectoryURL
         let previewLimit = largeProfilePreviewEntryLimit
         let summaryThresholdBytes = largeProfileSummaryThresholdBytes
@@ -38,6 +39,7 @@ struct ProfileDirectoryLoader {
             let files = try fileManager.contentsOfDirectory(at: profilesDir, includingPropertiesForKeys: nil)
             let jsonFiles = files.filter { $0.pathExtension == "json" }
 
+            var unreadable: [String] = []
             var validProfiles: [Profile] = []
             var corruptedFiles: [(URL, ProfileBackupArchive.FileStamp)] = []
 
@@ -79,13 +81,13 @@ struct ProfileDirectoryLoader {
                     validProfiles.append(profile)
                 } catch let error as CocoaError where error.code != .fileReadCorruptFile {
                     // A transient read error is not evidence of corrupt data.
-                    throw error
+                    unreadable.append(file.lastPathComponent)
                 } catch {
                     logger.debug(" Failed to load \(file.lastPathComponent): \(error.localizedDescription)")
                     corruptedFiles.append((file, version))
                 }
             }
-            return LoadResult(validProfiles: validProfiles, corruptedFiles: corruptedFiles)
+            return LoadResult(unreadable: unreadable, validProfiles: validProfiles, corruptedFiles: corruptedFiles)
         }.value
 
         var loadedProfiles = result.validProfiles
@@ -110,6 +112,6 @@ struct ProfileDirectoryLoader {
             }
         }
 
-        return loadedProfiles
+        return (loadedProfiles, result.unreadable.sorted())
     }
 }

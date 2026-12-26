@@ -93,13 +93,13 @@ SaneHosts is designed with privacy in mind:
 - All data stored locally in `~/Library/Application Support/SaneHosts/`
 - No personal content uploaded to SaneApps servers
 - The direct download sends no usage counts or analytics
-- Network access is limited to remote imports or protection levels you choose, blocklist updates (weekly for the active profile, can be turned off), update checks, license checks, checkout/license delivery when you choose to buy, and privacy-first aggregate website analytics on public pages
+- Network access is limited to remote imports, Check All, or protection levels you choose, blocklist updates (weekly for the active profile, can be turned off), update checks, license checks, checkout/license delivery when you choose to buy, and privacy-first aggregate website analytics on public pages
 
 See [PRIVACY.md](PRIVACY.md) for details.
 
-## Missing Hosts Lines
+## Hosts File Changes
 
-Versions up to 1.1.30 rewrote the whole hosts file, so lines you or other programs had added could be removed. From 1.1.31, SaneHosts changes only its own section. If you are missing lines, look first in the "Existing Entries" profile: the first time you opened SaneHosts, it saved your own lines there. The file `/etc/hosts.sanehosts.backup` may also hold them. Newer dated copies are in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
+SaneHosts 1.1.31 marks its rules in the hosts file. Switching profiles or turning protection off now updates that section to preserve entries added by you, Docker or a VPN.
 
 ## Security
 

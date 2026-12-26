@@ -1,6 +1,12 @@
 import SaneUI
 import SwiftUI
 
+enum HostnameInput {
+    static func names(_ value: String) -> [String] {
+        value.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+}
+
 // MARK: - Stat Card
 
 struct StatCard: View {
@@ -207,7 +213,7 @@ struct AddEntrySheet: View {
 
         let entry = HostEntry(
             ipAddress: ipAddress,
-            hostnames: hostname.split(separator: " ").map(String.init),
+            hostnames: HostnameInput.names(hostname),
             comment: sanitizedComment.isEmpty ? nil : sanitizedComment,
             isUserAdded: true
         )
@@ -227,7 +233,7 @@ struct AddEntrySheet: View {
     }
 
     private func hostnamesAreValid(_ value: String) -> Bool {
-        let hosts = value.split { $0.isWhitespace }.map(String.init)
+        let hosts = HostnameInput.names(value)
         return !hosts.isEmpty && hosts.allSatisfy { parser.isValidHostname($0) }
     }
 }
@@ -335,7 +341,7 @@ struct EditEntrySheet: View {
 
         var updated = entry
         updated.ipAddress = ipAddress
-        updated.hostnames = hostname.split(separator: " ").map(String.init)
+        updated.hostnames = HostnameInput.names(hostname)
         updated.comment = sanitizedComment.isEmpty ? nil : sanitizedComment
         // It is the customer's line now; a list update must not undo it.
         updated.isUserAdded = true
@@ -355,7 +361,7 @@ struct EditEntrySheet: View {
     }
 
     private func hostnamesAreValid(_ value: String) -> Bool {
-        let hosts = value.split { $0.isWhitespace }.map(String.init)
+        let hosts = HostnameInput.names(value)
         return !hosts.isEmpty && hosts.allSatisfy { parser.isValidHostname($0) }
     }
 }

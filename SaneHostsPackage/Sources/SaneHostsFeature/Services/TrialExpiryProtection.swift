@@ -16,20 +16,22 @@ public enum TrialExpiryProtection {
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) async -> Outcome {
         guard environment["SANEHOSTS_CUSTOMER_UI_FIXTURE"] != "1" else { return .skipped }
-        guard licenseService.hasExpiredProTrial else { return .skipped }
+        guard licenseService.hasExpiredProTrial, !licenseService.credentialUnreadable else { return .skipped }
         return await stopProtection(store: store, hostsService: hostsService)
     }
 
     @MainActor
     static func stopProtection(store: ProfileStore, hostsService: HostsService) async -> Outcome {
         // This can run before the window has loaded the profiles.
-        if store.profiles.isEmpty {
+        if store.profiles.isEmpty || store.isLoading {
             await store.load()
         }
+        guard store.error == nil, store.unreadableProfiles.isEmpty else { return .skipped }
         do {
-            // The file can still hold rules even if the active profile is unreadable.
-            try await ProtectionController.deactivate(requireUnlock: false, store: store, hosts: hostsService)
+            try await ProtectionController.deactivate(requireUnlock: false, store: store, hosts: hostsService, onlyOwnedRules: true)
             return try await hostsService.fileHasSaneHostsRules() ? .retry : .off
+        } catch is ForeignProtection {
+            return .skipped
         } catch {
             return .retry
         }

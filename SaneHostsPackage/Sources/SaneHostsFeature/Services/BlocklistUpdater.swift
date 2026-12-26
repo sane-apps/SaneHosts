@@ -99,13 +99,17 @@ public enum BlocklistUpdater {
             downloaded.removeAll { !$0.isBlocking && leftOut.contains(BlocklistMerge.lineKey(for: $0)) }
         }
         let fresh = downloaded
+        let declinedNames = Set(redirects.filter { leftOut.contains(BlocklistMerge.lineKey(for: $0)) }.flatMap { $0.hostnames.map { $0.lowercased() } })
 
         return try await store.oneAtATime {
             // Read the profile again by id: the user may have toggled, added or
             // removed entries while the lists downloaded, and `profile` is the
             // copy taken before that (#2258).
             let current = try await latestFullProfile(profile, in: store)
-            let refreshedEntries = BlocklistMerge.refreshed(previous: current.entries, fresh: fresh)
+            let retained = current.entries.filter { entry in
+                !entry.isBlocking && entry.hostnames.contains { declinedNames.contains($0.lowercased()) }
+            }
+            let refreshedEntries = BlocklistMerge.refreshed(previous: current.entries, fresh: retained + fresh)
             let didChange = BlocklistMerge.signature(of: refreshedEntries) != BlocklistMerge.signature(of: current.entries)
 
             var updated = current
@@ -125,9 +129,15 @@ public enum BlocklistUpdater {
             // with the hosts file itself, not only with the old lists.
             var mustWrite = false
             if store.activeProfile?.id == current.id {
-                mustWrite = didChange
-                if !mustWrite {
-                    mustWrite = try await !hosts.isApplied(updated, allowlist: allowlist.allowlist)
+                if !interactive, try await !hosts.fileHasSaneHostsRules() {
+                    // Protection may have been turned off while the download was running.
+                    try await store.deactivate()
+                    updated.isActive = false
+                } else {
+                    mustWrite = didChange
+                    if !mustWrite {
+                        mustWrite = try await !hosts.isApplied(updated, allowlist: allowlist.allowlist)
+                    }
                 }
             }
             if mustWrite {

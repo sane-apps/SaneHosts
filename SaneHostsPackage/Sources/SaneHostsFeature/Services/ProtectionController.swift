@@ -47,7 +47,8 @@ public enum ProtectionController {
     public static func deactivate(
         requireUnlock: Bool = true,
         store: ProfileStore = .shared,
-        hosts: HostsService = .shared
+        hosts: HostsService = .shared,
+        onlyOwnedRules: Bool = false
     ) async throws -> String? {
         if store.activeProfile == nil, try await !hosts.fileHasSaneHostsRules() {
             return nil
@@ -56,7 +57,13 @@ public enum ProtectionController {
             try await unlock("turn off protection")
         }
         return try await store.oneAtATime {
-            let warning = try await hosts.deactivateProfile()
+            let ids = Set(store.profiles.map(\.id))
+            let activeName = store.activeProfile.map { HostsSanitizer.comment($0.name) }
+            let warning = try await hosts.deactivateProfile { file in
+                guard onlyOwnedRules else { return true }
+                if let id = file.sectionProfileID { return ids.contains(id) }
+                return file.hadOldHeader && activeName != nil && file.sectionProfileName == activeName
+            }
             do {
                 try await store.deactivate()
             } catch {

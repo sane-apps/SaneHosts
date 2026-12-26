@@ -270,17 +270,32 @@ struct ForeignLinesTests {
         #expect(lines.contains("10.0.0.5 printer.home"))
     }
 
+    @Test("Generic profile labels alone do not give SaneHosts ownership")
+    func unrelatedSection() {
+        let personal = "# ---- Profile: VPN ----\n192.0.2.1\tvpn.home\n# ---- End Profile ----\n"
+        let base = "127.0.0.1 localhost\n" + personal
+        let file = HostsFileText(text: base)
+        #expect(!file.hasSaneHostsRules)
+        #expect(file.textWithoutSection() == base)
+        let mine = Profile(name: "Mine", entries: [.blocking("ads.example.com")])
+        let enabled = file.text(applying: mine)
+        #expect(HostsFileText(text: enabled).textWithoutSection() == base)
+        let idOnly = enabled.replacingOccurrences(of: HostsFileText.sectionNote + "\n", with: "")
+        #expect(HostsFileText(text: idOnly).sectionProfileID == mine.id)
+        #expect(HostsFileText(text: idOnly).textWithoutSection() == base)
+    }
+
     @Test("A cut-off section ends where SaneHosts' own lines end")
     func cutOffSection() {
-        let cut = "127.0.0.1\tlocalhost\n# ---- Profile: X ----\n0.0.0.0\tone.example\n0.0.0.0\ttwo.example\n192.168.1.10 nas.home\n# mine\n"
+        let cut = "127.0.0.1\tlocalhost\n# ---- Profile: X ----\n# SaneHosts rewrites only the lines in this section.\n0.0.0.0\tone.example\n0.0.0.0\ttwo.example\n192.168.1.10 nas.home\n# mine\n"
         #expect(HostsFileText(text: cut).textWithoutSection() == "127.0.0.1\tlocalhost\n192.168.1.10 nas.home\n# mine\n")
-        let half = "127.0.0.1\tlocalhost\n# ---- Profile: X ----\n0.0.0.0\tone.example\n0.0."
+        let half = "127.0.0.1\tlocalhost\n# ---- Profile: X ----\n# SaneHosts rewrites only the lines in this section.\n0.0.0.0\tone.example\n0.0."
         #expect(HostsFileText(text: half).textWithoutSection() == "127.0.0.1\tlocalhost\n")
     }
 
     @Test("A line typed inside the section is kept")
     func lineTypedInsideSection() {
-        let text = "127.0.0.1 localhost\n# ---- Profile: X ----\n0.0.0.0\tone.example\n192.168.1.10 nas.home\n# ---- End Profile ----\n"
+        let text = "127.0.0.1 localhost\n# ---- Profile: X ----\n# SaneHosts rewrites only the lines in this section.\n0.0.0.0\tone.example\n192.168.1.10 nas.home\n# ---- End Profile ----\n"
         #expect(HostsFileText(text: text).textWithoutSection() == "127.0.0.1 localhost\n192.168.1.10 nas.home\n")
     }
 
@@ -335,6 +350,25 @@ struct ForeignLinesTests {
         try await mac.turnOn(mine)
         #expect(mac.copies().count == 2)
         #expect(try String(contentsOf: #require(mac.copies().last), encoding: .utf8).contains("added.example"))
+    }
+
+    @Test("Retention ignores customer files, directories and symbolic links")
+    func copyOwnership() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let copies = HostsFileCopies(directory: mac.copiesURL, limit: 2)
+        let files = FileManager.default
+        let folder = mac.copiesURL.appendingPathComponent("hosts-2000-01-01-000000-1.txt")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let personal = mac.copiesURL.appendingPathComponent("hosts-mine.txt")
+        try Data("mine".utf8).write(to: personal)
+        let link = mac.copiesURL.appendingPathComponent("hosts-2000-01-01-000000-2.txt")
+        try files.createSymbolicLink(at: link, withDestinationURL: personal)
+        for n in 1...5 { try copies.keep(Data("copy \(n)".utf8)) }
+        #expect(try copies.all().count == 2)
+        #expect(try String(contentsOf: personal, encoding: .utf8) == "mine")
+        #expect(try files.destinationOfSymbolicLink(atPath: link.path) == personal.path)
+        #expect(try files.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
     @Test("Old copies are cleared, but never the first one")
@@ -580,6 +614,30 @@ struct RedirectTests {
         let profile = try await mac.store.createRemote(name: "My List", url: list, entries: entries)
         try Data("0.0.0.0 ads.example.com\n10.0.0.2 nas.home\n45.9.1.2 www.mybank.com\n0.0.0.0 new.example.com\n".utf8).write(to: list)
         return (profile, list)
+    }
+
+    @Test("A weekly update cannot undo a turn-off interrupted before saving the profile", arguments: [true, false])
+    func interruptedTurnOff(reload: Bool) async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        try mac.addEssentials()
+        let (profile, _) = try await importedList(in: mac)
+        let baseline = try mac.hostsText()
+        try await mac.turnOn(profile)
+        try mac.setHosts(baseline)
+        let writes = mac.writeCount
+        if reload {
+            await mac.store.load()
+            #expect(mac.store.activeProfile == nil)
+            #expect(mac.store.foundProtectionOff)
+        }
+        _ = try await BlocklistUpdater.update(
+            profile, interactive: false, store: mac.store, hosts: mac.hosts, allowlist: mac.allowlist
+        )
+        #expect(mac.store.activeProfile == nil)
+        #expect(try await !mac.saved(profile).isActive)
+        #expect(mac.writeCount == writes)
+        #expect(try mac.hostsText() == baseline)
     }
 
     @Test("A weekly update leaves new redirects out and says how many")
@@ -893,6 +951,16 @@ struct EditAndListSafetyTests {
         try mac.setHosts(text)
         await mac.store.load()
         #expect(mac.store.activeProfile?.id == mine.id)
+    }
+
+    @Test("An orphaned section can be removed from the alert without the Dock menu")
+    func removeRulesButton() throws {
+        let main = try source("Views/MainView.swift")
+        let actions = try source("Views/MainView+Actions.swift")
+        #expect(main.contains("Button(\"Remove Rules\", role: .destructive, action: deactivateProfile)"))
+        #expect(!actions.contains("choose View > Turn Off Protection"))
+        #expect(actions.contains("store.unreadableProfiles"))
+        #expect(actions.contains("store.foundProtectionOff"))
     }
 
     @Test("23: rules from a profile that is gone are reported, and Turn Off removes them")

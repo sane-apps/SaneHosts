@@ -41,7 +41,7 @@ In normal use, this stays on your Mac unless you choose a feature that fetches s
 SaneHosts uses the network only when:
 
 - You choose to import a blocklist from a URL
-- You open the Import Blocklist window. It checks that each listed source is online.
+- You click Check All in Import Blocklist. SaneHosts contacts each list provider to check availability.
 - You choose a protection level or blocklist that has not already been cached or bundled locally
 - You click **Update Now** on a profile, or the weekly list update runs for your active profile (you can turn this off in Settings > General > Blocklists). It downloads the same blocklist URLs the profile was built from.
 - It checks for app updates, if update checks are enabled

@@ -158,7 +158,10 @@ public struct MainView: View {
             Text(activationError ?? "")
         }
         .alert("Warning", isPresented: .constant(activationWarning != nil)) {
-            Button("OK") { activationWarning = nil }
+            if store.orphanedRulesName != nil {
+                Button("Remove Rules", role: .destructive, action: deactivateProfile)
+            }
+            Button("OK", role: .cancel) { activationWarning = nil }
         } message: {
             Text(activationWarning ?? "")
         }

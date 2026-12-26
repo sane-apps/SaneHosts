@@ -40,8 +40,9 @@ struct HostsFileCopies: Sendable {
         let last = existing.map { $0.deletingPathExtension().lastPathComponent }
             .filter { $0.hasPrefix(name + "-") }
             .compactMap { Int($0.dropFirst(name.count + 1)) }.max() ?? 0
+        guard last < Int.max else { throw CocoaError(.fileWriteFileExists) }
         let url = directory.appendingPathComponent("\(name)-\(last + 1).txt")
-        try data.write(to: url, options: .atomic)
+        try data.write(to: url, options: .withoutOverwriting)
 
         let copies = try all()
         for old in copies.dropFirst().dropLast(limit - 1) {
@@ -56,7 +57,12 @@ struct HostsFileCopies: Sendable {
     /// Oldest first; the names sort by date.
     func all() throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix("hosts-") }
+            .filter { url in
+                let pattern = #"^hosts-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}-[1-9][0-9]*\.txt\z"#
+                guard url.lastPathComponent.range(of: pattern, options: .regularExpression) != nil else { return false }
+                let resource = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                return resource.isRegularFile == true && resource.isSymbolicLink == false
+            }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 

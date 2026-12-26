@@ -111,6 +111,8 @@ public final class ProfileStore {
 
     /// Why the hosts file could not be read. Profiles still load and can be
     /// edited, but nothing is written until the file reads again.
+    public private(set) var unreadableProfiles: [String] = []
+    public private(set) var foundProtectionOff = false
     public private(set) var hostsFileIssue: String?
 
     /// The hosts file holds rules from a profile this Mac no longer has.
@@ -202,6 +204,8 @@ public final class ProfileStore {
         logger.debug(" load() started")
         isLoading = true
         error = nil
+        foundProtectionOff = false
+        unreadableProfiles = []
 
         do {
             logger.debug(" Creating profiles directory...")
@@ -215,6 +219,7 @@ public final class ProfileStore {
             let profCount = profiles.count
             logger.debug("Loaded \(profCount) profiles")
 
+            if !unreadableProfiles.isEmpty { throw ProfileStoreError.loadFailed(unreadableProfiles.joined(separator: ", ")) }
             if profiles.isEmpty, let hostsFile {
                 logger.debug(" First run - checking for existing user hosts entries...")
                 try await migrateExistingSystemHosts(hostsFile)
@@ -357,15 +362,28 @@ public final class ProfileStore {
     /// writing the file and saving the profile, the two disagree.
     private func matchActiveProfile(to file: HostsFileText) async {
         orphanedRulesName = nil
-        guard file.hasSection else { return }
+        guard file.hasSection else {
+            // A legacy header may still cover rules. An unreadable file never reaches here.
+            guard !file.hadOldHeader, activeProfile != nil else { return }
+            foundProtectionOff = true
+            do {
+                try await deactivate()
+            } catch {
+                // Even if storage is unavailable, do not reapply stale rules this session.
+                activeProfile = nil
+                for index in profiles.indices { profiles[index].isActive = false }
+                logger.error("Could not save inactive profile: \(error.localizedDescription)")
+            }
+            return
+        }
 
         let match: Profile? = if let id = file.sectionProfileID {
             profiles.first { $0.id == id }
         } else if let activeProfile, HostsSanitizer.comment(activeProfile.name) == file.sectionProfileName {
             activeProfile
         } else {
-            // Files written before 1.1.31 carry only the name.
-            profiles.first { HostsSanitizer.comment($0.name) == file.sectionProfileName }
+            // Another account can have a profile with the same name.
+            nil
         }
 
         if let match {
@@ -375,7 +393,9 @@ public final class ProfileStore {
             } catch {
                 logger.error("Could not mark \(match.name) active: \(error.localizedDescription)")
             }
-        } else if activeProfile == nil {
+        } else {
+            activeProfile = nil
+            for index in profiles.indices { profiles[index].isActive = false }
             orphanedRulesName = file.sectionProfileName ?? "another profile"
         }
     }
@@ -391,11 +411,12 @@ public final class ProfileStore {
     }
 
     private func loadProfiles() async throws {
-        let loadedProfiles = try await directoryLoader.load { recovered in
+        let result = try await directoryLoader.load { recovered in
             try await self.persist(recovered, creating: true)
         }
 
-        profiles = loadedProfiles.sorted { $0.sortOrder < $1.sortOrder || ($0.sortOrder == $1.sortOrder && $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending) }
+        unreadableProfiles = result.unreadable
+        profiles = result.profiles.sorted { $0.sortOrder < $1.sortOrder || ($0.sortOrder == $1.sortOrder && $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending) }
         activeProfile = profiles.first { $0.isActive }
     }
 

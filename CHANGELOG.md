@@ -5,9 +5,9 @@ All notable changes to SaneHosts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.31] - 2026-12-19
+## [1.1.31] - 2026-12-26
 
-**SaneHosts now leaves your own hosts lines alone.** Versions up to 1.1.30 rewrote the whole hosts file. Lines that you or other programs had added, such as a VPN or Docker, could be removed, and so could comments. SaneHosts now changes only its own section and keeps every other line word for word. If you are missing lines, look first in the "Existing Entries" profile: the first time you opened SaneHosts, it saved your own lines there. The file `/etc/hosts.sanehosts.backup` may also hold them. From now on, dated copies are also kept in `~/Library/Application Support/SaneHosts/Hosts File Copies`.
+SaneHosts 1.1.31 marks its rules in the hosts file. Switching profiles or turning protection off now updates that section to preserve entries added by you, Docker or a VPN.
 
 - Turn Off Protection does nothing when nothing is on.
 - A hosts file that can't be read is never written over, and your profiles still show.
@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting several entries asks first. A copy of the profile is kept before that and before each list update.
 - Exporting several profiles no longer replaces files with the same name.
 - When something can't be saved, the window stays open and says why.
-- Blocking now stops when the trial ends, as the app says it does.
+- When you open the main window after the trial ends, SaneHosts tries to turn off this account’s protection. If the change fails, you can retry.
 - The welcome guide no longer closes by itself on first launch when SaneHosts is already unlocked.
 - Quit works while SaneHosts is asking you to confirm something.
 

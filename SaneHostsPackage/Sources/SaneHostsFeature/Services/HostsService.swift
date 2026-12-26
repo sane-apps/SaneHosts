@@ -124,7 +124,7 @@ public final class HostsService {
     /// - Returns: False when the file already said the right thing.
     private func rewrite(
         interactive: Bool,
-        _ change: @escaping @Sendable (HostsFileText) -> String?
+        _ change: @escaping @Sendable (HostsFileText) throws -> String?
     ) async throws -> Bool {
         guard !isWriting else {
             logger.warning("Write already in progress, skipping concurrent write")
@@ -144,7 +144,7 @@ public final class HostsService {
             let plan: HostsWritePlan? = try await Task.detached(priority: .userInitiated) {
                 let live = try Self.readLiveFile(at: url)
                 let file = HostsFileText(live)
-                guard let content = change(file), Data(content.utf8) != live else { return nil }
+                guard let content = try change(file), Data(content.utf8) != live else { return nil }
                 let plan = HostsWritePlan(content: content, replacing: live)
                 do {
                     try HostsContentValidator.validate(content, keeping: plan.linesAlreadyThere)
@@ -261,8 +261,14 @@ public final class HostsService {
     /// - Returns: A warning when the hosts file was written but the DNS cache refresh failed.
     @discardableResult
     public func deactivateProfile() async throws -> String? {
+        try await deactivateProfile { _ in true }
+    }
+
+    func deactivateProfile(owns: @escaping @Sendable (HostsFileText) -> Bool) async throws -> String? {
         let didWrite = try await rewrite(interactive: true) { file in
-            file.hasSaneHostsRules ? file.textWithoutSection() : nil
+            guard file.hasSaneHostsRules else { return nil }
+            guard owns(file) else { throw ForeignProtection() }
+            return file.textWithoutSection()
         }
         return didWrite ? await dnsWarning(after: "Profile deactivated") : nil
     }
@@ -381,3 +387,5 @@ public enum HostsServiceError: LocalizedError {
         }
     }
 }
+
+struct ForeignProtection: Error {}

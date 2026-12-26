@@ -101,11 +101,18 @@ extension MainView {
 
     /// Says once, in plain words, what the launch could not do.
     func loadProblem() -> String? {
+        if !store.unreadableProfiles.isEmpty {
+            return "Could not read \(store.unreadableProfiles.joined(separator: ", ")). Check the file permissions and reopen SaneHosts."
+        }
+        if let error = store.error { return error.localizedDescription }
+        if store.foundProtectionOff {
+            return "Protection is off. The hosts file no longer contains your rules. Select a profile to enable protection again."
+        }
         if let issue = store.hostsFileIssue {
             return "\(issue)\n\nYour profiles are here and can be edited. Protection can’t be changed until the file can be read."
         }
         if let name = store.orphanedRulesName {
-            return "Your hosts file still holds SaneHosts rules from “\(name)”, a profile that is no longer here. To remove them, choose View > Turn Off Protection."
+            return "Your hosts file still holds SaneHosts rules from “\(name)”, which may belong to another account. Removing these rules affects everyone on this Mac."
         }
         if !store.essentialsMissingLists.isEmpty {
             return "Essentials was made without \(store.essentialsMissingLists.formatted(.list(type: .and))), because the download failed. Open Essentials and choose Update Now to add what is missing."
