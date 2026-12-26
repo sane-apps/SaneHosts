@@ -189,7 +189,7 @@ struct ProfileDetailView: View {
                         }
                         .buttonStyle(SaneActionButtonStyle(destructive: true))
                         .accessibilityLabel(ProtectionUXCopy.turnOffActionTitle)
-                        .accessibilityHint("Removes this profile’s rules and leaves every other line of your hosts file alone")
+                        .accessibilityHint("Removes this profile’s rules from the hosts file")
                     } else {
                         Button {
                             onActivate()

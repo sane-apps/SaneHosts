@@ -251,7 +251,12 @@ public final class HostsService {
         interactive: Bool = true
     ) async throws -> String? {
         let didWrite = try await rewrite(interactive: interactive) { file in
-            file.text(applying: profile, allowlist: allowlist)
+            if !interactive {
+                let owns = file.sectionProfileID.map { $0 == profile.id }
+                    ?? (file.hadOldHeader && file.sectionProfileName == HostsSanitizer.comment(profile.name))
+                guard owns else { throw ForeignProtection() }
+            }
+            return file.text(applying: profile, allowlist: allowlist)
         }
         return didWrite ? await dnsWarning(after: "Profile activated") : nil
     }

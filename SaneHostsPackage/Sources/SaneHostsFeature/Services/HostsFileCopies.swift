@@ -42,7 +42,15 @@ struct HostsFileCopies: Sendable {
             .compactMap { Int($0.dropFirst(name.count + 1)) }.max() ?? 0
         guard last < Int.max else { throw CocoaError(.fileWriteFileExists) }
         let url = directory.appendingPathComponent("\(name)-\(last + 1).txt")
-        try data.write(to: url, options: .withoutOverwriting)
+        // Publish only a complete copy and never replace an existing path.
+        let pending = directory.appendingPathComponent(".pending-\(UUID().uuidString)")
+        try data.write(to: pending, options: .atomic)
+        do {
+            try FileManager.default.moveItem(at: pending, to: url)
+        } catch {
+            try? FileManager.default.removeItem(at: pending)
+            throw error
+        }
 
         let copies = try all()
         for old in copies.dropFirst().dropLast(limit - 1) {

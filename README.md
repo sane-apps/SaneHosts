@@ -38,7 +38,7 @@ Choose from 5 curated protection levels - each bundles the right blocklists for 
 - **Merge Profiles** - Combine multiple profiles with automatic deduplication
 - **Automatic DNS Flush** - DNS cache cleared when activating profiles
 - **Menu Bar Access** - Quick profile switching from the menu bar
-- **Your Own Lines Stay** - SaneHosts changes only its own section of the hosts file. Lines you or other programs added stay as they are
+- **Hosts file editing** - SaneHosts marks its rules in a separate section to preserve entries added by you and other apps
 - **macOS Authentication** - You approve the SaneHosts helper once in System Settings; until then macOS asks for your password
 - **Profile Copies** - Keeps up to 3 copies of a profile from before you deleted it, deleted several entries or updated its lists
 - **Native macOS** - Built with SwiftUI, follows system conventions

@@ -26,7 +26,7 @@
 - Import a hosts file from your Mac or an HTTPS list
 - Optional Touch ID lock: turning protection off, switching profiles, editing the active profile and changing Allowed Sites ask for Touch ID or the Mac password
 - Automatic DNS cache flush on every change
-- Changes only its own section of the hosts file; lines you or other programs added stay as they are (from 1.1.31)
+- Marks its rules in a separate hosts file section to preserve entries added by you and other apps (from 1.1.31)
 - No Terminal needed
 
 ## Limits (honest)

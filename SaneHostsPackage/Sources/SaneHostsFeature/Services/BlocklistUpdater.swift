@@ -107,7 +107,7 @@ public enum BlocklistUpdater {
             // copy taken before that (#2258).
             let current = try await latestFullProfile(profile, in: store)
             let retained = current.entries.filter { entry in
-                !entry.isBlocking && entry.hostnames.contains { declinedNames.contains($0.lowercased()) }
+                entry.hostnames.contains { declinedNames.contains($0.lowercased()) }
             }
             let refreshedEntries = BlocklistMerge.refreshed(previous: current.entries, fresh: retained + fresh)
             let didChange = BlocklistMerge.signature(of: refreshedEntries) != BlocklistMerge.signature(of: current.entries)
@@ -131,7 +131,7 @@ public enum BlocklistUpdater {
             if store.activeProfile?.id == current.id {
                 if !interactive, try await !hosts.fileHasSaneHostsRules() {
                     // Protection may have been turned off while the download was running.
-                    try await store.deactivate()
+                    try await store.recordMissingProtection()
                     updated.isActive = false
                 } else {
                     mustWrite = didChange

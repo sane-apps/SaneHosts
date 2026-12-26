@@ -204,7 +204,6 @@ public final class ProfileStore {
         logger.debug(" load() started")
         isLoading = true
         error = nil
-        foundProtectionOff = false
         unreadableProfiles = []
 
         do {
@@ -365,9 +364,8 @@ public final class ProfileStore {
         guard file.hasSection else {
             // A legacy header may still cover rules. An unreadable file never reaches here.
             guard !file.hadOldHeader, activeProfile != nil else { return }
-            foundProtectionOff = true
             do {
-                try await deactivate()
+                try await recordMissingProtection()
             } catch {
                 // Even if storage is unavailable, do not reapply stale rules this session.
                 activeProfile = nil
@@ -734,8 +732,20 @@ public final class ProfileStore {
         activated.isActive = true
         try await save(profile: activated)
 
+        orphanedRulesName = nil
+        foundProtectionOff = false
         activeProfile = activated
         notifyChange()
+    }
+
+    func takeProtectionOffNotice() -> Bool {
+        defer { foundProtectionOff = false }
+        return foundProtectionOff
+    }
+
+    func recordMissingProtection() async throws {
+        foundProtectionOff = true
+        try await deactivate()
     }
 
     public func deactivate() async throws {

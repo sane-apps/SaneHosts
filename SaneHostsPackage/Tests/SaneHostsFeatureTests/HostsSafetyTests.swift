@@ -629,12 +629,15 @@ struct RedirectTests {
         if reload {
             await mac.store.load()
             #expect(mac.store.activeProfile == nil)
+            await mac.store.load()
             #expect(mac.store.foundProtectionOff)
         }
         _ = try await BlocklistUpdater.update(
             profile, interactive: false, store: mac.store, hosts: mac.hosts, allowlist: mac.allowlist
         )
         #expect(mac.store.activeProfile == nil)
+        #expect(mac.store.takeProtectionOffNotice())
+        #expect(!mac.store.takeProtectionOffNotice())
         #expect(try await !mac.saved(profile).isActive)
         #expect(mac.writeCount == writes)
         #expect(try mac.hostsText() == baseline)
@@ -950,7 +953,15 @@ struct EditAndListSafetyTests {
         }
         try mac.setHosts(text)
         await mac.store.load()
-        #expect(mac.store.activeProfile?.id == mine.id)
+        if fileCarriesID {
+            #expect(mac.store.activeProfile?.id == mine.id)
+        } else {
+            // An inactive namesake does not establish ownership after a crash.
+            #expect(mac.store.activeProfile == nil)
+            #expect(mac.store.orphanedRulesName == mine.name)
+            #expect(try mac.hostsText() == text)
+            #expect(mac.writeCount == 0)
+        }
     }
 
     @Test("An orphaned section can be removed from the alert without the Dock menu")
@@ -960,7 +971,10 @@ struct EditAndListSafetyTests {
         #expect(main.contains("Button(\"Remove Rules\", role: .destructive, action: deactivateProfile)"))
         #expect(!actions.contains("choose View > Turn Off Protection"))
         #expect(actions.contains("store.unreadableProfiles"))
-        #expect(actions.contains("store.foundProtectionOff"))
+        #expect(actions.contains("store.takeProtectionOffNotice()"))
+        #expect(main.contains("activationWarning == orphanedRulesMessage"))
+        #expect(actions.contains("Your hosts file still holds SaneHosts rules"))
+        #expect(!actions.contains("a profile that is no longer here"))
     }
 
     @Test("23: rules from a profile that is gone are reported, and Turn Off removes them")

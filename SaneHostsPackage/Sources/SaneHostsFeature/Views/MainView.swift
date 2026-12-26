@@ -54,7 +54,7 @@ public enum ProtectionUXCopy {
         locked ? lockedRequirement : authenticationRequirement
     }
 
-    public static let deactivationImpact = "Turning it off removes this profile’s rules and leaves every other line of your hosts file alone."
+    public static let deactivationImpact = "Turning it off removes this profile’s rules from the hosts file."
     public static let quickDeactivationImpact = "Removes profile rules; leaves your other lines alone"
 }
 
@@ -158,7 +158,7 @@ public struct MainView: View {
             Text(activationError ?? "")
         }
         .alert("Warning", isPresented: .constant(activationWarning != nil)) {
-            if store.orphanedRulesName != nil {
+            if let orphanedRulesMessage, activationWarning == orphanedRulesMessage {
                 Button("Remove Rules", role: .destructive, action: deactivateProfile)
             }
             Button("OK", role: .cancel) { activationWarning = nil }
