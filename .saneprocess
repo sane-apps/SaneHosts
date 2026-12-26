@@ -15,6 +15,7 @@ tests:
   disable_due_to_swiftuicore_linker_bug: true
 
 release:
+  verify_notarized_window: true
   team_id: M78L6FXD48
   signing_identity: "Developer ID Application"
   dist_host: dist.sanehosts.com

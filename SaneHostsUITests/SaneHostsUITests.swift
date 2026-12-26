@@ -8,7 +8,7 @@ final class SaneHostsUITests: XCTestCase {
     private let profileID = UUID()
     private let syntheticHost = "customer.invalid"
 
-    private func seed(_ home: URL) throws {
+    private func seed(_ home: URL, secondProfile: Bool = false) throws {
         let files = FileManager.default
         for folder in ["Profiles", "Backups", "Probes"] {
             try files.createDirectory(at: home.appendingPathComponent(folder), withIntermediateDirectories: false,
@@ -25,6 +25,16 @@ final class SaneHostsUITests: XCTestCase {
         ]
         let data = try JSONSerialization.data(withJSONObject: row)
         try data.write(to: savedProfile(home), options: .withoutOverwriting)
+        if secondProfile {
+            var second = row
+            let id = UUID().uuidString
+            second["id"] = id
+            second["name"] = "Work"
+            second["sortOrder"] = 1
+            second["entries"] = [[String: Any]]()
+            let file = home.appendingPathComponent("Profiles").appendingPathComponent(id + ".json")
+            try JSONSerialization.data(withJSONObject: second).write(to: file, options: .withoutOverwriting)
+        }
         try Data("127.0.0.1 localhost\n::1 localhost\n".utf8)
             .write(to: home.appendingPathComponent("isolated-hosts"), options: .withoutOverwriting)
     }
@@ -383,7 +393,7 @@ final class SaneHostsUITests: XCTestCase {
                 XCTFail("Could not confirm fixture ownership at exit")
             }
         }
-        try seed(home)
+        try seed(home, secondProfile: scenario == .activeTrial)
         try readBack(home, active: false)
         app.launchEnvironment = [
             "SANEHOSTS_CUSTOMER_UI_FIXTURE": "1", "SANEHOSTS_FIXTURE_STORAGE": home.path,
@@ -528,7 +538,13 @@ final class SaneHostsUITests: XCTestCase {
                 guard sheet.waitForExistence(timeout: 5) else { throw WorkflowError.missing(label) }
                 XCTAssertFalse(hasCopy("One-time purchase", app: app))
                 try capture("trial-" + tag, app: app)
-                app.typeKey(.escape, modifierFlags: [])
+                if tag == "merge" {
+                    XCTAssertTrue(hasCopy("Merge Profiles", app: app))
+                    XCTAssertTrue(hasCopy("Work", app: app))
+                    try button("Cancel", in: app).click()
+                } else {
+                    app.typeKey(.escape, modifierFlags: [])
+                }
                 guard sheet.waitForNonExistence(timeout: 5) else { throw WorkflowError.missing("Dismiss " + label) }
             }
             try button("Family Safe protection level", in: app).click()
