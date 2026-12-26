@@ -324,6 +324,34 @@ class SaneHostsCustomerUIActionSweep
     @used_digests[digest] = id
   end
 
+  def verify_launch!(record, screenshot)
+    launch = File.read(observed_file(File.join(File.dirname(screenshot), 'launch.log')))
+    pid = record.fetch('pid')
+    build = record.fetch('build_sha256')
+    raise 'sane_test did not verify this executable' unless launch.lines.map(&:strip).include?("Executable SHA-256: #{build}")
+    raise 'wrong sane_test PID' unless launch.match?(/Running canonical app at .*\/SaneHosts\.app \(PID: #{pid}\)$/)
+    path = launch[/^Live log: (.+\/live\.log) \(saved until /, 1]
+    root = File.realpath(File.join(PROJECT_ROOT, 'outputs/runtime-logs'))
+    raise 'missing sane_test runtime log' unless path && File.realpath(path).start_with?(root + '/') && File.size?(path)
+    receipt = JSON.parse(File.read(File.join(File.dirname(path), 'receipt.json')))
+    validate_capture_time!(receipt, path, pid, File.mtime(screenshot))
+  end
+
+  def validate_capture_time!(receipt, path, pid, time)
+    unless receipt['app'] == 'SaneHosts' && receipt['app_pids'] == [pid] && receipt['log_path'] == path &&
+           receipt['state'] == 'stopped' && receipt['stop_reason'] == 'app_exited' &&
+           time.between?(Time.iso8601(receipt.fetch('launch_confirmed_at')), Time.iso8601(receipt.fetch('stopped_at')))
+      raise 'screenshot outside the verified sane_test session'
+    end
+  end
+
+  def trial_state!(session)
+    rows = session.fetch('events').flat_map { |e| [e.fetch('before'), e.fetch('after')] }
+    return :expired if rows.any? { |row| row.match?(/your 14-day trial has ended/i) }
+    return :active if rows.any? { |row| row.match?(/\b(?:[1-9]|1[0-4]) days? left in trial/i) }
+    raise 'missing observed trial state'
+  end
+
   def verify_session!(record, id, build, digest, log)
     raise "#{id}: wrong action session" unless record.fetch('action_id') == id
     raise "#{id}: wrong session binary" unless record.fetch('build_sha256') == build
@@ -379,6 +407,7 @@ class SaneHostsCustomerUIActionSweep
       raise "#{id}: trace mismatch" unless Digest::SHA256.file(trace).hexdigest == row.fetch('trace_sha256')
       session = JSON.parse(File.read(trace))
       verify_configuration!(session, build)
+      verify_launch!(session, shot)
       fixture = verify_session!(session, id, build, digest, log)
       @screenshots[id] = shot
       forbidden = @actions.flat_map { |entry| %w[user_inputs expected_outputs steps].flat_map { |key| Array(entry[key]) } }
@@ -395,7 +424,7 @@ class SaneHostsCustomerUIActionSweep
       if TRIAL_ACTIONS.include?(id)
         trials = row.fetch('trial_sessions')
         raise "#{id}: missing trial sessions" if !trials.is_a?(Array) || trials.empty?
-        trials.each do |trial_path|
+        states = trials.map do |trial_path|
           trial_file = observed_file(trial_path)
           trial = JSON.parse(File.read(trial_file))
           verify_configuration!(trial, build, qa: true)
@@ -404,9 +433,13 @@ class SaneHostsCustomerUIActionSweep
           trial_digest = Digest::SHA256.file(image).hexdigest
           raise "#{id}: invalid trial photo" unless valid_screenshot?(image)
           check_capture!(id, trial_digest, old_hashes)
+          verify_launch!(trial, image)
           verify_session!(trial, id, trial.fetch('build_sha256'), trial_digest, trial_log)
           observed_text(trial.fetch('outcome'), forbidden)
+          trial_state!(trial)
         end
+        required = id == 'quick-actions-and-paid-access-gates' ? %i[active expired] : [:active]
+        raise "#{id}: incomplete trial coverage" unless (required - states).empty?
       end
       artifacts['state_receipt'] = state if action.fetch('required_evidence_types').include?('state_receipt')
       @action_results[id] = {

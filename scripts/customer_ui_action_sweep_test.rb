@@ -79,6 +79,26 @@ class SaneHostsExecutionEvidenceValidatorTest < Minitest::Test
     assert_raises(RuntimeError) { @sweep.send(:verify_configuration!, @session, @build) }
   end
 
+  def test_requires_matching_sane_test_session
+    now = Time.now
+    receipt = { 'app' => 'SaneHosts', 'app_pids' => [423], 'log_path' => 'live.log',
+                'state' => 'stopped', 'stop_reason' => 'app_exited',
+                'launch_confirmed_at' => (now - 10).iso8601, 'stopped_at' => (now + 10).iso8601 }
+    @sweep.send(:validate_capture_time!, receipt, 'live.log', 423, now)
+    [[424, now], [423, now - 20], [423, now + 20]].each do |pid, time|
+      assert_raises(RuntimeError) { @sweep.send(:validate_capture_time!, receipt, 'live.log', pid, time) }
+    end
+  end
+
+  def test_trial_state_comes_from_ui
+    record = { 'events' => [@event] }
+    assert_raises(RuntimeError) { @sweep.send(:trial_state!, record) }
+    @event['after'] = 'AXButton 10 days left in trial'
+    assert_equal :active, @sweep.send(:trial_state!, record)
+    @event['after'] = 'AXStaticText Your 14-day trial has ended'
+    assert_equal :expired, @sweep.send(:trial_state!, record)
+  end
+
   def test_rejects_missing_safe_boundary_or_changed_hosts
     with_session do |log, _|
       @session.delete('hosts_unchanged')
