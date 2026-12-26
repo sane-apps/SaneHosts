@@ -547,7 +547,15 @@ final class SaneHostsUITests: XCTestCase {
                 }
                 guard sheet.waitForNonExistence(timeout: 5) else { throw WorkflowError.missing("Dismiss " + label) }
             }
+            // The second profile and trial banner push the presets below the sidebar fold.
+            let family = app.buttons["Family Safe protection level"].firstMatch
+            if !family.isHittable {
+                let sidebar = try button("Merge Profiles", in: app)
+                sidebar.hover()
+                sidebar.scroll(byDeltaX: 0, deltaY: -400)
+            }
             try button("Family Safe protection level", in: app).click()
+            XCTAssertTrue(app.buttons["Add Family Safe"].firstMatch.waitForExistence(timeout: 5))
             XCTAssertTrue(hasCopy("Add Family Safe", app: app))
             try capture("trial-family", app: app)
             try readBack(home, active: false)
