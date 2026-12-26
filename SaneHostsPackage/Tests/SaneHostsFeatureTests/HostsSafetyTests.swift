@@ -790,8 +790,31 @@ struct EditAndListSafetyTests {
         try mac.setHosts(HostsFileText(text: "127.0.0.1 localhost\n").text(applying: active))
 
         #expect(mac.store.profiles.isEmpty)
-        await TrialExpiryProtection.stopProtection(store: mac.store, hostsService: mac.hosts)
+        let outcome = await TrialExpiryProtection.stopProtection(store: mac.store, hostsService: mac.hosts)
+        #expect(outcome == .off)
         #expect(try mac.hostsText() == "127.0.0.1 localhost\n")
+        #expect(mac.store.activeProfile == nil)
+    }
+
+    @Test("Trial expiry reports failed removal and retries without losing other hosts entries")
+    func trialExpiryRetry() async throws {
+        let original = "127.0.0.1 localhost\n127.0.0.1 owner.invalid\n192.0.2.2 docker.invalid\n192.0.2.3 vpn.invalid\n"
+        let mac = try FakeMac(hosts: original)
+        defer { mac.remove() }
+        try mac.addEssentials()
+        let active = Profile(name: "Mine", entries: [.blocking("ad.invalid")], isActive: true)
+        try mac.saveToDisk(active)
+        let protected = HostsFileText(text: original).text(applying: active)
+        try mac.setHosts(protected)
+        mac.failWrites(with: HostsServiceError.userCancelled)
+        let failed = await TrialExpiryProtection.stopProtection(store: mac.store, hostsService: mac.hosts)
+        #expect(failed == .retry)
+        #expect(try mac.hostsText() == protected)
+        #expect(mac.store.activeProfile != nil)
+        mac.failWrites(with: nil)
+        let retried = await TrialExpiryProtection.stopProtection(store: mac.store, hostsService: mac.hosts)
+        #expect(retried == .off)
+        #expect(try mac.hostsText() == original)
         #expect(mac.store.activeProfile == nil)
     }
 

@@ -230,6 +230,46 @@ private struct AppleScriptHostsWriteFallback: HostsPrivilegedWriteFallback {
     }
 #endif
 
+private struct ExpiredTrialGate: View {
+    let licenseService: LicenseService
+    @State private var outcome: TrialExpiryProtection.Outcome?
+    @State private var attempt = 0
+
+    private var detail: String {
+        switch outcome {
+        case nil: "Turning off protection…"
+        case .off: "Protection is off. Buy once to turn it back on."
+        case .retry: "Protection may still be on. Try turning it off again."
+        case .skipped: "Buy once to keep using SaneHosts."
+        }
+    }
+
+    var body: some View {
+        LicenseGateView(
+            licenseService: licenseService,
+            appIcon: "network.badge.shield.half.filled",
+            expiredDetail: detail
+        )
+        .safeAreaInset(edge: .bottom) {
+            if outcome == .retry {
+                Button("Retry Turning Off Protection") {
+                    outcome = nil
+                    attempt += 1
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.bottom, 16)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .task(id: attempt) {
+            outcome = await TrialExpiryProtection.deactivateIfNeeded(
+                licenseService: licenseService,
+                store: ProfileStore.shared
+            )
+        }
+    }
+}
+
 @main
 struct SaneHostsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -336,18 +376,7 @@ struct SaneHostsApp: App {
         WindowGroup(id: "main") {
             Group {
                 if licenseService.hasExpiredProTrial {
-                    LicenseGateView(
-                        licenseService: licenseService,
-                        appIcon: "network.badge.shield.half.filled",
-                        expiredDetail: "Protection is off. Buy once to turn it back on."
-                    )
-                    .preferredColorScheme(.dark)
-                    .task {
-                        await TrialExpiryProtection.deactivateIfNeeded(
-                            licenseService: licenseService,
-                            store: ProfileStore.shared
-                        )
-                    }
+                    ExpiredTrialGate(licenseService: licenseService)
                 } else {
                     ContentView(licenseService: licenseService)
                         #if SANEHOSTS_UI_TEST
