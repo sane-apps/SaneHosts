@@ -23,12 +23,17 @@ class HostsTrialResult
                                        binary.end_with?('/SaneHosts.app/Contents/MacOS/SaneHosts')
     sha = Digest::SHA256.file(binary).hexdigest
     raise 'Expected a separate QA host' if sha == Digest::SHA256.file(release).hexdigest
+    library = Digest::SHA256.file(File.join(File.dirname(binary), 'SaneHosts.debug.dylib')).hexdigest
+    run = JSON.parse(File.read(File.join(File.dirname(result), 'trial-run.json')))
+    raise 'Stale native UI run' unless run.fetch('commit') == `git rev-parse HEAD`.strip &&
+                                       run.fetch('result') == result && run.fetch('receipt').match?(/\A[a-f0-9]{32}\z/)
     summary = JSON.parse(run!('get', 'test-results', 'summary', '--path', result))
     raise 'Unsuccessful UI run' unless summary['result'] == 'Passed' && summary['failedTests'] == 0
     folder = Dir.mktmpdir('sanehosts-ui-', File.join(root, 'outputs/customer-ui'))
     run!('export', 'attachments', '--path', result, '--output-path', folder)
     manifest = JSON.parse(File.read(File.join(folder, 'manifest.json')))
-    validate!(manifest, folder, sha, `git rev-parse HEAD`.strip, File.mtime(release).to_f) { |image| yield image }
+    validate!(manifest, folder, sha, library, [File.mtime(release).to_f, run.fetch('started')].max, run.fetch('finished')) { |image| yield image }
+      .transform_values { |proof| proof.merge(commit: run.fetch('commit'), receipt: run.fetch('receipt')) }
   end
 
   def self.run!(*args)
@@ -37,7 +42,7 @@ class HostsTrialResult
     output
   end
 
-  def self.validate!(manifest, folder, sha, commit, earliest)
+  def self.validate!(manifest, folder, sha, library, earliest, latest = Time.now.to_f)
     seen = {}
     REQUIRED.to_h do |scenario, (method, tags)|
       test = manifest.find { |t| t['testIdentifier'] == "SaneHostsUITests/#{method}()" }
@@ -46,13 +51,13 @@ class HostsTrialResult
         rows = test.fetch('attachments').select { |a| a.fetch('suggestedHumanReadableName').start_with?(tag + '_') }
         raise "Expected one #{tag}" unless rows.one?
         item = rows.first
-        raise "Invalid #{tag}" unless item['isAssociatedWithFailure'] == false && item.fetch('timestamp').between?(earliest, Time.now.to_f)
+        raise "Invalid #{tag}" unless item['isAssociatedWithFailure'] == false && item.fetch('timestamp').between?(earliest, latest)
         path = File.realpath(File.join(folder, item.fetch('exportedFileName')))
         raise 'Unexpected attachment location' unless File.dirname(path) == File.realpath(folder)
         path
       end
       proof = File.read(attachment.call("trial-host-#{scenario}")).strip
-      raise "Wrong UI host for #{scenario}" unless proof == "com.mrsane.SaneHosts.UITestHost #{sha} #{commit} #{scenario}"
+      raise "Wrong UI host for #{scenario}" unless proof == "com.mrsane.SaneHosts.UITestHost #{sha} #{library} #{scenario}"
       images = tags.map do |tag|
         image = attachment.call(tag)
         digest = Digest::SHA256.file(image).hexdigest
@@ -61,7 +66,7 @@ class HostsTrialResult
         yield image
         { name: tag, path: image, sha256: digest }
       end
-      [scenario, { label: 'Debug-UI · com.mrsane.SaneHosts.UITestHost', commit: commit, sha256: sha, images: images }]
+      [scenario, { label: 'Debug-UI · com.mrsane.SaneHosts.UITestHost', library_sha256: library, sha256: sha, images: images }]
     end
   end
 end

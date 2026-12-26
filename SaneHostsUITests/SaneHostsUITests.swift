@@ -419,18 +419,10 @@ final class SaneHostsUITests: XCTestCase {
         let executable = try XCTUnwrap(Bundle(url: host)?.executableURL)
         let sha = SHA256.hash(data: try Data(contentsOf: executable, options: .mappedIfSafe))
             .map { String(format: "%02x", $0) }.joined()
-        let git = Process()
-        git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        git.currentDirectoryURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        git.arguments = ["rev-parse", "HEAD"]
-        let pipe = Pipe()
-        git.standardOutput = pipe
-        try git.run()
-        git.waitUntilExit()
-        guard git.terminationStatus == 0 else { throw WorkflowError.wrongBuild }
-        let revision = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let receipt = XCTAttachment(string: [testID, sha, revision, String(describing: scenario)].joined(separator: " "))
+        let library = executable.deletingLastPathComponent().appendingPathComponent("SaneHosts.debug.dylib")
+        let librarySHA = SHA256.hash(data: try Data(contentsOf: library, options: .mappedIfSafe))
+            .map { String(format: "%02x", $0) }.joined()
+        let receipt = XCTAttachment(string: [testID, sha, librarySHA, String(describing: scenario)].joined(separator: " "))
         receipt.name = "trial-host-" + String(describing: scenario)
         receipt.lifetime = .keepAlways
         add(receipt)

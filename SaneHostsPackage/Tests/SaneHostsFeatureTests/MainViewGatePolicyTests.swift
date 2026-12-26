@@ -147,6 +147,22 @@ struct MainViewGatePolicyTests {
         #expect(source.contains("window.isSheet, window.preventsApplicationTerminationWhenModal"))
     }
 
+    @Test("Turn Off Protection failures have a standalone alert even with every window closed")
+    func protectionFailureWithoutWindow() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("SaneHosts/SaneHostsApp.swift"), encoding: .utf8)
+        let commands = try #require(source.components(separatedBy: "struct SaneHostsAppCommands: Commands").last)
+        #expect(commands.contains(#"showAlert("Protection Is Still On", message)"#))
+        let body = try #require(commands.components(separatedBy: "private func showAlert(").last?
+            .components(separatedBy: "private func openMainWindowThen").first)
+        #expect(body.contains("NSAlert()"))
+        #expect(body.contains("NSApp.activate(ignoringOtherApps: true)"))
+        #expect(body.contains("alert.runModal()"))
+        #expect(!body.contains("beginSheetModal"))
+    }
+
     @Test("Active profile detail and quick action render the truthful protection copy")
     func activeProtectionCopyIsWiredIntoUI() throws {
         let testURL = URL(fileURLWithPath: #filePath)
