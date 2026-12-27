@@ -31,7 +31,9 @@ public final class HostsService {
     private let copies: HostsFileCopies
     /// Set only for test and screenshot runs, which use their own file.
     private let directWrite: (@MainActor (String) async throws -> Void)?
-    private let helperConnection = HostsHelperConnection()
+    private let helperConnection: any HostsHelperTalking
+    /// Set only by tests, in place of the macOS password prompt.
+    private let testPasswordRoute: (any HostsPrivilegedWriteFallback)?
 
     nonisolated static let maxHostsFileBytes = 25 * 1024 * 1024
 
@@ -41,12 +43,30 @@ public final class HostsService {
             directory: AllowlistStore.storageDirectory().appendingPathComponent(HostsFileCopies.folderName, isDirectory: true)
         )
         directWrite = nil
+        helperConnection = HostsHelperConnection()
+        testPasswordRoute = nil
     }
 
     init(hostsURL: URL, copiesURL: URL, directWrite: @escaping @MainActor (String) async throws -> Void) {
         self.hostsURL = hostsURL
         copies = HostsFileCopies(directory: copiesURL)
         self.directWrite = directWrite
+        helperConnection = HostsHelperConnection()
+        testPasswordRoute = nil
+    }
+
+    /// Tests check the helper and password routes with fakes and a private file.
+    init(
+        hostsURL: URL,
+        copiesURL: URL,
+        helper: any HostsHelperTalking,
+        passwordRoute: any HostsPrivilegedWriteFallback
+    ) {
+        self.hostsURL = hostsURL
+        copies = HostsFileCopies(directory: copiesURL)
+        directWrite = nil
+        helperConnection = helper
+        testPasswordRoute = passwordRoute
     }
 
     /// Screenshot and test runs work on their own file, never the Mac's. A
@@ -197,7 +217,9 @@ public final class HostsService {
             // Only fall through to the app-owned fallback if the helper was
             // unreachable BEFORE any auth dialog was shown (connectionFailed).
             if case HostsHelperError.connectionFailed = error {
-                guard interactive, let fallbackWriter = HostsPrivilegedWriteFallbackRegistry.current() else {
+                guard interactive,
+                      let fallbackWriter = testPasswordRoute ?? HostsPrivilegedWriteFallbackRegistry.current()
+                else {
                     throw HostsServiceError.helperUnavailable
                 }
                 logger.info("XPC helper unavailable, using direct-build privileged fallback")

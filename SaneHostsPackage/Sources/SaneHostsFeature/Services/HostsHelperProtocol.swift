@@ -144,6 +144,16 @@ private final class ContinuationGuard: @unchecked Sendable {
 
 // MARK: - XPC Connection Manager
 
+/// What HostsService asks of the privileged helper. Tests pass a fake.
+protocol HostsHelperTalking: Sendable {
+    func isHelperRunning() async -> Bool
+    func runningHelperVersion() async -> String?
+    func writeHostsFile(content: String) async throws
+    func flushDNSCache() async throws
+}
+
+extension HostsHelperConnection: HostsHelperTalking {}
+
 public final class HostsHelperConnection: @unchecked Sendable {
     private var connection: NSXPCConnection?
     private let lock = NSLock()

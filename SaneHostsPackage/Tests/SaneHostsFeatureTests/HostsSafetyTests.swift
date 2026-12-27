@@ -992,3 +992,191 @@ struct EditAndListSafetyTests {
         #expect(mac.store.orphanedRulesName == nil)
     }
 }
+
+// MARK: - Bugs customers already met once
+
+/// Stands in for the privileged helper. It writes only to the test's own file.
+private actor FakeHelper: HostsHelperTalking {
+    private let hostsURL: URL
+    private let isRunning: Bool
+    private let refusal: String?
+    private let refreshesDNS: Bool
+    private(set) var refreshes = 0
+
+    init(hostsURL: URL, isRunning: Bool = true, refusal: String? = nil, refreshesDNS: Bool = true) {
+        self.hostsURL = hostsURL
+        self.isRunning = isRunning
+        self.refusal = refusal
+        self.refreshesDNS = refreshesDNS
+    }
+
+    func isHelperRunning() async -> Bool {
+        isRunning
+    }
+
+    func runningHelperVersion() async -> String? {
+        isRunning ? HostsHelperConstants.version : nil
+    }
+
+    func writeHostsFile(content: String) async throws {
+        if let refusal { throw HostsHelperError.writeFailed(refusal) }
+        try Data(content.utf8).write(to: hostsURL, options: .atomic)
+    }
+
+    func flushDNSCache() async throws {
+        refreshes += 1
+        if !refreshesDNS { throw HostsHelperError.writeFailed("not refreshed") }
+    }
+}
+
+/// Stands in for the macOS password prompt and counts how often it opens.
+@MainActor
+private final class FakePasswordPrompt: HostsPrivilegedWriteFallback {
+    private let hostsURL: URL
+    private let refreshesDNS: Bool
+    private(set) var timesAsked = 0
+
+    init(hostsURL: URL, refreshesDNS: Bool = true) {
+        self.hostsURL = hostsURL
+        self.refreshesDNS = refreshesDNS
+    }
+
+    func writeHostsFile(_ plan: HostsWritePlan) async throws -> HostsPrivilegedWriteResult {
+        timesAsked += 1
+        try Data(plan.content.utf8).write(to: hostsURL, options: .atomic)
+        return HostsPrivilegedWriteResult(didRefreshDNSCache: refreshesDNS)
+    }
+}
+
+/// Holds the first write open until the test lets it finish.
+@MainActor
+private final class HeldWrite {
+    private(set) var count = 0
+    private var waiting: CheckedContinuation<Void, Never>?
+
+    var isHeld: Bool {
+        waiting != nil
+    }
+
+    func begin() async {
+        count += 1
+        guard count == 1 else { return }
+        await withCheckedContinuation { waiting = $0 }
+    }
+
+    func finish() {
+        waiting?.resume()
+        waiting = nil
+    }
+}
+
+@Suite("Past customer bugs stay fixed", .serialized)
+@MainActor
+struct PastCustomerBugTests {
+    private let profile = Profile(name: "Mine", entries: [.blocking("ads.example.com")])
+
+    private func service(_ mac: FakeMac, _ helper: FakeHelper, _ prompt: FakePasswordPrompt) -> HostsService {
+        HostsService(hostsURL: mac.hostsURL, copiesURL: mac.copiesURL, helper: helper, passwordRoute: prompt)
+    }
+
+    @Test("A failed save never opens a second password prompt")
+    func failedSaveNeverAsksAgain() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let before = try mac.hostsText()
+        let prompt = FakePasswordPrompt(hostsURL: mac.hostsURL)
+        let refusing = service(mac, FakeHelper(hostsURL: mac.hostsURL, refusal: "disk full"), prompt)
+        await #expect(throws: HostsServiceError.self) { _ = try await refusing.activateProfile(profile) }
+        #expect(prompt.timesAsked == 0)
+        #expect(try mac.hostsText() == before)
+
+        // With no helper to reach, the password prompt is the right way in.
+        let missing = service(mac, FakeHelper(hostsURL: mac.hostsURL, isRunning: false), prompt)
+        try await missing.activateProfile(profile)
+        #expect(prompt.timesAsked == 1)
+        #expect(try mac.hostsText().contains("ads.example.com"))
+    }
+
+    @Test("The customer is told when the Mac did not pick up the change")
+    func staleLookupsAreReported() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        for (byPassword, refreshed) in [(true, true), (true, false), (false, true), (false, false)] {
+            try mac.setHosts("127.0.0.1 localhost\n")
+            let helper = FakeHelper(hostsURL: mac.hostsURL, isRunning: !byPassword, refreshesDNS: refreshed)
+            let prompt = FakePasswordPrompt(hostsURL: mac.hostsURL, refreshesDNS: refreshed)
+            let warning = try await service(mac, helper, prompt).activateProfile(profile)
+            #expect((warning == nil) == refreshed)
+            #expect(prompt.timesAsked == (byPassword ? 1 : 0))
+            #expect(await helper.refreshes == (byPassword ? 0 : 1))
+            #expect(try mac.hostsText().contains("ads.example.com"))
+        }
+    }
+
+    @Test("A second change can't overwrite one that is still being saved")
+    func overlappingWritesAreRefused() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let hostsURL = mac.hostsURL
+        let held = HeldWrite()
+        let hosts = HostsService(hostsURL: hostsURL, copiesURL: mac.copiesURL) { content in
+            await held.begin()
+            try Data(content.utf8).write(to: hostsURL, options: .atomic)
+        }
+        let mine = profile
+        let first = Task { @MainActor in _ = try await hosts.activateProfile(mine) }
+        for _ in 0 ..< 500 where !held.isHeld {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(held.isHeld)
+
+        do {
+            _ = try await hosts.activateProfile(Profile(name: "Other", entries: [.blocking("other.example.com")]))
+            Issue.record("The second change was written while the first was still being saved")
+        } catch HostsServiceError.writeInProgress {
+            // Refused, so the customer can try again.
+        }
+        held.finish()
+        try await first.value
+        #expect(held.count == 1)
+        #expect(try mac.hostsText().contains("ads.example.com"))
+        #expect(try !mac.hostsText().contains("other.example.com"))
+    }
+
+    @Test("A block list is never taken over an unprotected connection")
+    func unprotectedListsAreRefused() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FixedListProtocol.self]
+        let lists = RemoteSyncService(session: URLSession(configuration: configuration))
+        let safe = try #require(URL(string: "https://lists.example/hosts"))
+        let unsafe = try #require(URL(string: "http://lists.example/hosts"))
+        #expect(try await lists.fetch(from: safe).entryCount > 0)
+        do {
+            _ = try await lists.fetch(from: unsafe)
+            Issue.record("The list was accepted over HTTP, where anyone on the network could change it")
+        } catch RemoteSyncError.insecureURL {
+            // Refused before anything is imported.
+        }
+    }
+
+    @Test("A profile can't be saved with a blank or endless name")
+    func unusableNamesAreRefused() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let store = mac.store
+        let list = try #require(URL(string: "https://lists.example/hosts"))
+        for blank in ["", "   ", " \n\t"] {
+            await #expect(throws: ProfileStoreError.self) { _ = try await store.create(name: blank) }
+            await #expect(throws: ProfileStoreError.self) {
+                _ = try await store.createRemote(name: blank, url: list, entries: [.blocking("ads.example.com")])
+            }
+            await #expect(throws: ProfileStoreError.self) {
+                _ = try await store.createMerged(name: blank, entries: [.blocking("ads.example.com")], sourceCount: 2)
+            }
+            await #expect(throws: ProfileStoreError.self) { _ = try await store.merge(profiles: [], name: blank) }
+        }
+        #expect(store.profiles.isEmpty)
+        let long = try await store.create(name: "  " + String(repeating: "a", count: 300) + " ")
+        #expect(long.name == String(repeating: "a", count: 100))
+    }
+}
