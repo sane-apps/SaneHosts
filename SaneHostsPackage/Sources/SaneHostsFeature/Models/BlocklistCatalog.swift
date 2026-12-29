@@ -115,13 +115,13 @@ public enum BlocklistCatalog {
             maintainer: "AdAway"
         ),
         BlocklistSource(
-            id: "anudeep-ads",
-            name: "anudeepND Ads",
-            description: "Ad servers, each tested before it is added",
-            url: "https://raw.githubusercontent.com/anudeepND/blacklist/master/adservers.txt",
+            id: "hagezi-popup-ads",
+            name: "Hagezi Pop-Up Ads",
+            description: "Sites that open annoying or harmful pop-up ads",
+            url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/popupads-onlydomains.txt",
             category: .adsTrackers,
-            estimatedEntries: "42K",
-            maintainer: "anudeepND"
+            estimatedEntries: "74K",
+            maintainer: "Hagezi"
         ),
         BlocklistSource(
             id: "easylist-hosts",
@@ -165,7 +165,7 @@ public enum BlocklistCatalog {
             description: "Active malware download sites reported to abuse.ch",
             url: "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt",
             category: .malwareSecurity,
-            estimatedEntries: "2K",
+            estimatedEntries: "3K",
             maintainer: "abuse.ch / malware-filter"
         ),
         BlocklistSource(
