@@ -5,6 +5,13 @@ All notable changes to SaneHosts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.32] - 2026-12-29
+
+SaneHosts 1.1.32 uses much less memory with large blocklists.
+
+- SaneHosts now reads a large profile in full only while you search or select in it. On our test Mac with a large profile, memory use fell from 261 MB to 95 MB.
+- The anudeepND Ads list has not been updated for a year, so the catalog now offers Hagezi Pop-Up Ads instead. Profiles you already made keep their entries.
+
 ## [1.1.31] - 2026-12-26
 
 SaneHosts 1.1.31 marks its rules in the hosts file. Switching profiles or turning protection off now updates that section to preserve entries added by you, Docker or a VPN.
