@@ -22,8 +22,8 @@ struct ProfileDetailView: View {
     @State private var isUpdatingLists = false
     @State private var notice: DetailNotice?
     @State private var showingBulkDeleteConfirmation = false
-    /// Every entry of a large profile, read from disk when it is opened. The
-    /// store keeps only the first lines of profiles that are not on screen.
+    /// Every entry of a large profile, read from disk only while someone searches
+    /// or selects. The page itself shows the first lines, which the store keeps.
     @State private var loadedProfile: Profile?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -92,7 +92,7 @@ struct ProfileDetailView: View {
             selectedEntries.removeAll()
             isSelectionMode = false
         }
-        .task(id: LoadKey(id: profile.id, modifiedAt: profile.modifiedAt, isPartial: profile.hasPartialEntries)) {
+        .task(id: LoadKey(id: profile.id, modifiedAt: profile.modifiedAt, isPartial: profile.hasPartialEntries, needsAll: needsAllEntries)) {
             await loadAllEntries()
         }
         .onChange(of: store.applyIssue, initial: true) { _, issue in
@@ -120,9 +120,15 @@ struct ProfileDetailView: View {
         let id: UUID
         let modifiedAt: Date
         let isPartial: Bool
+        let needsAll: Bool
     }
 
-    /// False while a large profile is still being read from disk.
+    /// A 250,000-line profile takes over 100 MB in memory.
+    private var needsAllEntries: Bool {
+        !searchText.isEmpty || isSelectionMode
+    }
+
+    /// False while only the first lines of a large profile are in memory.
     private var hasAllEntries: Bool {
         !profile.hasPartialEntries || loadedProfile?.id == profile.id
     }
@@ -135,7 +141,7 @@ struct ProfileDetailView: View {
     }
 
     private func loadAllEntries() async {
-        guard profile.hasPartialEntries else {
+        guard profile.hasPartialEntries, needsAllEntries else {
             loadedProfile = nil
             return
         }
@@ -399,6 +405,7 @@ struct ProfileDetailView: View {
                 Text(selectedEntries.count == filteredEntries.count ? "Deselect All" : "Select All")
             }
             .buttonStyle(SaneActionButtonStyle(compact: true))
+            .disabled(!hasAllEntries)
             .accessibilityLabel(selectedEntries.count == filteredEntries.count ? "Deselect all entries" : "Select all entries")
 
             Divider()
@@ -562,7 +569,7 @@ struct ProfileDetailView: View {
                     }
                 }
 
-                if matchingCount > Self.maxVisibleEntries {
+                if matchingCount > Self.maxVisibleEntries || (!hasAllEntries && debouncedSearchText.isEmpty) {
                     HStack {
                         Spacer()
                         Text("Use search to find specific entries")

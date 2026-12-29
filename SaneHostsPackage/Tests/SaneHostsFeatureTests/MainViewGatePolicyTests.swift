@@ -560,6 +560,21 @@ struct RuntimeResourcePolicyTests {
         #expect(detailSource.contains("Showing \\(compactNumber(profile.entries.count)) of \\(compactNumber(profile.entryCount)) entries"))
     }
 
+    @Test("A large profile is read in full only while someone searches or selects")
+    func largeProfileIsReadInFullOnlyWhenNeeded() throws {
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let detailSource = try String(contentsOf: packageRoot.appendingPathComponent("Sources/SaneHostsFeature/Views/ProfileDetailView.swift"))
+
+        #expect(detailSource.contains("!searchText.isEmpty || isSelectionMode"))
+        #expect(detailSource.contains("needsAll: needsAllEntries"))
+        #expect(detailSource.contains("guard profile.hasPartialEntries, needsAllEntries else {\n            loadedProfile = nil"))
+        // "Select All" must never mean only the first lines.
+        #expect(detailSource.contains(".disabled(!hasAllEntries)"))
+    }
+
     @Test("Activation and deactivation paths reject concurrent writes")
     func activationAndDeactivationPathsRejectConcurrentWrites() throws {
         let testURL = URL(fileURLWithPath: #filePath)
