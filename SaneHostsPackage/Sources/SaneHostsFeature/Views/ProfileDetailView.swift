@@ -25,6 +25,8 @@ struct ProfileDetailView: View {
     /// Every entry of a large profile, read from disk only while someone searches
     /// or selects. The page itself shows the first lines, which the store keeps.
     @State private var loadedProfile: Profile?
+    /// The change date of the profile when the full read started.
+    @State private var loadedModifiedAt: Date?
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -130,7 +132,7 @@ struct ProfileDetailView: View {
 
     /// False while only the first lines of a large profile are in memory.
     private var hasAllEntries: Bool {
-        !profile.hasPartialEntries || loadedProfile?.id == profile.id
+        !profile.hasPartialEntries || (loadedProfile?.id == profile.id && loadedModifiedAt == profile.modifiedAt)
     }
 
     private var entries: [HostEntry] {
@@ -149,6 +151,7 @@ struct ProfileDetailView: View {
             let full = try await store.fullProfile(for: profile)
             guard !Task.isCancelled else { return }
             loadedProfile = full
+            loadedModifiedAt = profile.modifiedAt
         } catch {
             show(.error("Couldn’t read every entry of this profile: \(error.localizedDescription)"))
         }

@@ -573,6 +573,8 @@ struct RuntimeResourcePolicyTests {
         #expect(detailSource.contains("guard profile.hasPartialEntries, needsAllEntries else {\n            loadedProfile = nil"))
         // "Select All" must never mean only the first lines.
         #expect(detailSource.contains(".disabled(!hasAllEntries)"))
+        // A list update makes an earlier full read out of date.
+        #expect(detailSource.contains("loadedModifiedAt == profile.modifiedAt"))
     }
 
     @Test("Activation and deactivation paths reject concurrent writes")
